@@ -1,6 +1,6 @@
 // Complément de orb-jarvis-card : minuteurs, liste de courses, musique, énergie, messages de la
 // famille, bonjour personnalisé, thèmes, ambiances, mode nuit et page de diagnostic 🩺.
-const MORE_VERSION = "1.1.2";
+const MORE_VERSION = "1.2.0";
 const DOMAIN = "orb_jarvis_assistant";
 
 const tx = (fr, en) =>
@@ -87,7 +87,11 @@ const CSS = `
   .wrap[data-night] ~ .dim { opacity: .7; }
   .wrap[data-night]:not([data-state="idle"]) ~ .dim, .wrap[data-night]:has(.widgets > *, .tm.ring) ~ .dim { opacity: .3; transition-duration: .3s; }
   .wrap[data-alarm] ~ .dim { opacity: 0 !important; }
-  .diag-btn { position: absolute; top: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #ffffff14; font-size: 20px; opacity: .6; z-index: 10; cursor: pointer; }
+  .diag-btn { position: fixed; top: 12px; right: calc(12px + var(--n, 0) * 52px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: #ffffff14; font-size: 20px; opacity: .6; z-index: 10; cursor: pointer; }
+  @media (orientation: portrait) { .diag-btn { right: 12px; top: calc(12px + var(--n, 0) * 50px); } }
+  .row .on-i { --mdc-icon-size: 22px; color: #ffd257; flex: none; }
+  .pn-h .on-i { --mdc-icon-size: 32px; color: #ffd257; flex: none; }
+  .pn.ok .pn-h .on-i { color: #3ddc84; }
   .diag { position: fixed; inset: 0; z-index: 20; background: #0b0f18; color: #e8eef5; overflow: auto; padding: 24px 20px; box-sizing: border-box; font-size: 16px; }
   .diag > div { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
   .diag h2 { margin: 0; font-weight: 500; } .diag p { margin: 0; opacity: .75; }
@@ -100,6 +104,10 @@ const CSS = `
 `;
 
 const HOME_TOOL = /who_is_home$/;
+// « Qu'est-ce qui est allumé ? » : une question sur tous les appareils (les lumières seules ont déjà leur carte).
+const ON_WORDS = /(ce qui|quoi|quels?|quelles?|appareils?|prises?|des (choses|trucs)|quelque chose|tout)\b.*(allum[ée]|activ[ée]|branch[ée]|en marche|fonctionne|\btourne)|(allum[ée]|activ[ée]).*\b(quoi|quelque chose)|(what|which|anything|everything|devices?)\b.*(turned on|switched on|running|\bon\b(?= *(\?|\.|$|right now|now|at home|in the house)))/i;
+const ON_NOT = /lumi[eè]re|lampe|[ée]clairage|\blights?\b|\blamps?\b|alarm|musique|\bmusic\b|calend|agenda|[ée]teins|[ée]teindre|\b(allumer?|allumes|turn (on|off)|switch (on|off))\b/i;
+const ON_ICONS = { light: "mdi:lightbulb", switch: "mdi:power-plug", fan: "mdi:fan", climate: "mdi:thermostat", media_player: "mdi:television", humidifier: "mdi:air-humidifier", vacuum: "mdi:robot-vacuum" };
 const make = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -281,6 +289,7 @@ class More {
   }
 
   everyHalfSecond() {
+    this.button(); // le bouton 👤 peut arriver plus tard : on se range à la suite
     for (const [t, el] of this.rows || []) {
       el.textContent =
         t.kind === "timer"
@@ -340,8 +349,10 @@ class More {
       if (/daily_briefing$/.test(name)) run.brief = run.brief || {};
       if (HOME_TOOL.test(name) && this.card._config.show_widgets) this.card._cardsOnly(true);
     }
+    if (this.card._config.show_widgets && this.asksOn(run.text)) this.card._cardsOnly(true);
     if (delta.role !== "tool_result") return;
     const data = delta.result?.data || delta.tool_result || {};
+    if (/LiveContext/i.test(delta.tool_name || "")) run.context = JSON.stringify(data);
     if (/energy_usage$/.test(delta.tool_name || "") && data.chart?.length) run.energy = data;
     if (/daily_briefing$/.test(delta.tool_name || "") && data.date) run.brief = data;
     if (HOME_TOOL.test(delta.tool_name || "") && data.people) run.people = data.people;
@@ -355,6 +366,69 @@ class More {
     this.card._widgets.toggleAttribute("data-brief", !!run.brief);
     if (run.brief) this.showBriefing(run);
     if (run.people) this.showPeople(run.people);
+    if (!run.devShown && this.asksOn(text)) this.showOn(run);
+  }
+
+  // ---------- Ce qui est allumé ----------
+  asksOn(text) {
+    return ON_WORDS.test(text || "") && !ON_NOT.test(text);
+  }
+
+  // Les appareils que l'assistant connaît. La liste est réservée aux administrateurs : sinon, ceux qu'il vient
+  // de consulter, et à défaut tous sauf les réglages techniques.
+  async known(run) {
+    const h = this.hass;
+    const all = Object.keys(h.states).filter((id) => {
+      const e = h.entities?.[id];
+      return ON_ICONS[id.split(".")[0]] && !e?.entity_category && !e?.hidden && e?.platform !== "browser_mod" && !Array.isArray(h.states[id].attributes.entity_id);
+    });
+    if (h.user?.is_admin) {
+      try {
+        const list = (await h.connection.sendMessagePromise({ type: "homeassistant/expose_entity/list" })).exposed_entities;
+        return all.filter((id) => list[id]?.conversation);
+      } catch (e) { /* liste indisponible */ }
+    }
+    if (!run.context) return all;
+    return all.filter((id) => run.context.includes((h.states[id].attributes.friendly_name || id).trim()));
+  }
+
+  async showOn(run) {
+    const ids = await this.known(run);
+    if (!ids.length || (this.card._run && this.card._run !== run)) return;
+    this.card._panel("on", null, (el) => this.drawOn(el, ids), () => ids);
+  }
+
+  drawOn(el, ids) {
+    const S = this.hass.states;
+    const on = ids.filter((id) => {
+      const s = S[id]?.state;
+      const d = id.split(".")[0];
+      if (d === "climate") return s && !["off", "unavailable", "unknown"].includes(s);
+      return d === "media_player" ? ["on", "playing", "buffering"].includes(s) : d === "vacuum" ? s === "cleaning" : s === "on";
+    });
+    const rank = (id) => Object.keys(ON_ICONS).indexOf(id.split(".")[0]);
+    on.sort((a, b) => rank(a) - rank(b)); // les lumières d'abord
+    const icon = (name) => {
+      const i = make("ha-icon", "on-i");
+      i.setAttribute("icon", name);
+      return i;
+    };
+    el.classList.toggle("lit", !!on.length);
+    el.classList.toggle("ok", !on.length);
+    const t = make("div");
+    const n = on.length;
+    t.append(make("b", "", tx("Allumé en ce moment", "On right now")), make("small", "", n ? `${n} ${tx(n > 1 ? "appareils" : "appareil", n > 1 ? "devices" : "device")}` : tx("✓ Tout est éteint", "✓ Everything is off")));
+    el.querySelector(".pn-h").replaceChildren(icon(n ? "mdi:power" : "mdi:power-off"), t);
+    const rows = on.slice(0, 8).map((id) => {
+      const a = S[id].attributes;
+      const d = id.split(".")[0];
+      const row = make("div", "row lit");
+      const value = d === "light" && a.brightness ? `${Math.round((a.brightness / 255) * 100)} %` : d === "climate" && a.temperature != null ? `${a.temperature}°` : tx("Allumé", "On");
+      row.append(icon(a.icon || ON_ICONS[d]), make("span", "rn", (a.friendly_name || id).replace(/\s+/g, " ").trim()), make("span", "rv", value));
+      return row;
+    });
+    if (n > 8) rows.push(make("div", "row", tx(`et ${n - 8} de plus`, `and ${n - 8} more`)));
+    el.querySelector(".pn-l").replaceChildren(...rows);
   }
 
   // ---------- Qui est à la maison ----------
@@ -703,7 +777,7 @@ class More {
       this.btn.onclick = () => this.openDiag();
       c.shadowRoot.append(this.btn);
     }
-    this.btn.style.right = c._visages ? "64px" : "12px";
+    this.btn.style.setProperty("--n", c._visages ? 1 : 0); // à la suite du bouton 👤
   }
 
   openDiag() {
