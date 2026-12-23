@@ -1,15 +1,21 @@
 """Orb Jarvis Assistant: an animated voice assistant for Home Assistant."""
 
+from datetime import time, timedelta
 from pathlib import Path
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_NAME, Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
@@ -19,19 +25,46 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_ADVANCED,
     CONF_AGENT_PROMPT,
+    CONF_GREET,
+    CONF_PEOPLE,
     CONF_SIDEBAR,
     DOMAIN,
     ENTITY_ANNOUNCEMENT,
     ENTITY_PERSON,
     ENTITY_SPEAKING,
+    ENTITY_TIMERS,
     MAX_MESSAGE,
     MODULES,
+    NIGHT_FROM,
+    NIGHT_UNTIL,
     PANEL_URL,
     STATIC_URL,
 )
+from .store import OrbData
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.SWITCH, Platform.TEXT]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.TEXT]
+
+
+_NOT_FOR_THE_CARD = (
+    CONF_ADVANCED,
+    CONF_AGENT_PROMPT,
+    CONF_GREET,
+    CONF_PEOPLE,
+    CONF_SIDEBAR,
+)
+
+
+def _is_night(options: dict[str, Any]) -> bool:
+    """Return True during the quiet hours of the settings."""
+    start, end = (
+        dt_util.parse_time(str(options.get(key) or ""))
+        for key in (NIGHT_FROM, NIGHT_UNTIL)
+    )
+    if start is None or end is None or start == end:
+        return False
+    now: time = dt_util.now().time()
+    return start <= now < end if start < end else now >= start or now < end
 
 
 def card_config(options: dict[str, Any]) -> dict[str, Any]:
@@ -39,7 +72,7 @@ def card_config(options: dict[str, Any]) -> dict[str, Any]:
     card = {
         key: value
         for key, value in options.items()
-        if key not in (CONF_ADVANCED, CONF_AGENT_PROMPT, CONF_SIDEBAR)
+        if key not in _NOT_FOR_THE_CARD
         and value not in (None, "", [])
         and not (key == "pipeline_id" and value == "preferred")
     }
@@ -47,6 +80,7 @@ def card_config(options: dict[str, Any]) -> dict[str, Any]:
         "announce_entity": ENTITY_ANNOUNCEMENT,
         "person_entity": ENTITY_PERSON,
         "speaking_entity": ENTITY_SPEAKING,
+        "timers_entity": ENTITY_TIMERS,
         **card,
         **(options.get(CONF_ADVANCED) or {}),
     }
@@ -58,36 +92,85 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "www"), True)]
     )
 
+    def loaded() -> ConfigEntry:
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.state is ConfigEntryState.LOADED:
+                return entry
+        raise ServiceValidationError("Orb Jarvis Assistant is not set up")
+
     async def announce(call: ServiceCall) -> None:
         """Say a message on every open screen."""
-        entries = hass.config_entries.async_entries(DOMAIN)
-        if not any(entry.state is ConfigEntryState.LOADED for entry in entries):
-            raise ServiceValidationError("Orb Jarvis Assistant is not set up")
-        # The timestamp allows the same message to be said twice.
-        await hass.services.async_call(
-            "text",
-            "set_value",
-            {
-                "entity_id": ENTITY_ANNOUNCEMENT,
-                "value": f"{int(dt_util.utcnow().timestamp())}|{call.data['message']}",
-            },
-            blocking=True,
-            context=call.context,
-        )
+        data: OrbData = loaded().runtime_data
+        await data.async_announce(call.data["message"], call.context)
 
+    async def start_timer(call: ServiceCall) -> None:
+        """Start a countdown."""
+        data: OrbData = loaded().runtime_data
+        if not data.add_timer(
+            "timer", call.data["name"], dt_util.utcnow() + call.data["duration"]
+        ):
+            raise ServiceValidationError("Too many timers")
+
+    async def cancel_timer(call: ServiceCall) -> None:
+        """Cancel a timer or stop its ringing (also used by the card)."""
+        loaded().runtime_data.cancel_timer(call.data["id"])
+
+    async def person_seen(call: ServiceCall) -> ServiceResponse:
+        """The card recognised someone: give the messages to say."""
+        entry = loaded()
+        data: OrbData = entry.runtime_data
+        options = dict(entry.options)
+        name = call.data["name"].strip()
+        if _is_night(options):
+            return {"messages": [], "greet": False}
+        return {
+            "messages": [
+                {"from": item["sender"], "text": item["text"], "at": item["at"]}
+                for item in data.take_messages(name)
+            ],
+            "greet": bool(options.get(CONF_GREET)) and data.first_today(name),
+        }
+
+    message = vol.All(cv.string, vol.Length(min=1, max=MAX_MESSAGE))
+    name = vol.All(cv.string, vol.Length(min=1, max=30))
+    hass.services.async_register(
+        DOMAIN, "announce", announce, vol.Schema({vol.Required("message"): message})
+    )
     hass.services.async_register(
         DOMAIN,
-        "announce",
-        announce,
+        "start_timer",
+        start_timer,
         vol.Schema(
-            {vol.Required("message"): vol.All(cv.string, vol.Length(1, MAX_MESSAGE))}
+            {
+                vol.Required("duration"): vol.All(
+                    cv.positive_time_period,
+                    vol.Range(min=timedelta(seconds=1), max=timedelta(hours=24)),
+                ),
+                vol.Optional("name", default=""): vol.All(
+                    cv.string, vol.Length(max=60)
+                ),
+            }
         ),
+    )
+    hass.services.async_register(
+        DOMAIN, "cancel_timer", cancel_timer, vol.Schema({vol.Required("id"): cv.string})
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "person_seen",
+        person_seen,
+        vol.Schema({vol.Required("name"): name}),
+        supports_response=SupportsResponse.ONLY,
     )
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Load the card on every page and add the full-screen page."""
+    data = OrbData(hass)
+    await data.async_load()
+    entry.runtime_data = data
+
     version = (await async_get_integration(hass, DOMAIN)).version
     for module in MODULES:
         url = f"{STATIC_URL}/{module}?v={version}"
@@ -116,4 +199,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.async_unload()
+    return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Forget timers and messages."""
+    await OrbData(hass).async_remove()

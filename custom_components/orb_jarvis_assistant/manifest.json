@@ -1,13 +1,25 @@
 {
   "domain": "orb_jarvis_assistant",
   "name": "Orb Jarvis Assistant",
-  "codeowners": ["@Xtrem62"],
+  "after_dependencies": [
+    "energy",
+    "recorder"
+  ],
+  "codeowners": [
+    "@Xtrem62"
+  ],
   "config_flow": true,
-  "dependencies": ["assist_pipeline", "frontend", "http", "llm", "panel_custom"],
+  "dependencies": [
+    "assist_pipeline",
+    "frontend",
+    "http",
+    "llm",
+    "panel_custom"
+  ],
   "documentation": "https://github.com/Xtrem62/orb-jarvis-assistant",
   "integration_type": "service",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Xtrem62/orb-jarvis-assistant/issues",
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

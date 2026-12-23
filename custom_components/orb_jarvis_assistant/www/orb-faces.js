@@ -175,6 +175,7 @@ class Visages {
         if (this.who !== last) {
           this.who = last;
           this.log(`personne reconnue en ${Math.round(performance.now() - t)} ms`);
+          this.card._more?.seen(last);
           if (this.greeted !== last || now - this.greetedAt > 60000) {
             this.card._regard?.note(`👋 ${tx("Bonjour", "Hello")} ${last}`);
             this.greeted = last;

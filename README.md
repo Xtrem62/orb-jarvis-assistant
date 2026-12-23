@@ -49,6 +49,31 @@ Le bouton ⚙ de l'intégration permet de tout changer. Vous pouvez aussi poser 
 - **Le réveiller en le regardant** : dans les réglages, mettez `3` secondes à « Réveil par le regard ».
 - **Reconnaître les visages** : avec le réveil par le regard, touchez 👤 et apprenez un visage avec la caméra ou une photo.
 
+### 5. Vérifier que tout marche
+
+En plein écran, touchez 🩺 (visible pour les administrateurs) : le diagnostic teste l'adresse, le micro, la voix,
+l'IA, le mot de réveil et la caméra, et dit quoi corriger.
+
+## Ce qu'il sait faire
+
+| | Dites par exemple |
+|---|---|
+| **Minuteurs** : compte à rebours autour de l'orbe, puis sonnerie | « Mets 10 minutes pour les pâtes » |
+| **Rappels** à une heure donnée | « Rappelle-moi d'appeler le médecin demain à 9 h » |
+| **Liste de courses** : exposez une liste de tâches à l'assistant | « Ajoute du lait à la liste » |
+| **Musique** : pochette, pause, suivant, volume | « Mets de la musique dans le salon » |
+| **Énergie** : graphique et appareils les plus gourmands, avec le tableau de bord Énergie | « On a consommé combien aujourd'hui ? » |
+| **Messages** : dits quand la caméra reconnaît la personne | « Dis à Léa de ranger sa chambre » |
+| **Briefing** : météo, rendez-vous, alarme, portes et fenêtres | « Donne-moi le briefing » |
+
+Dans les réglages (⚙) :
+
+- **Famille** : dire bonjour à chacun, une fois par jour, avec ses propres agendas et ses devoirs.
+- **Style** : huit couleurs, quatre formes d'orbe, ambiances Noël et Halloween.
+- **Nuit** : écran sombre et voix plus basse entre deux heures.
+
+Les minuteurs, rappels et messages continuent après un redémarrage de Home Assistant.
+
 ## Annonces prêtes à l'emploi
 
 Il peut parler sans qu'on lui demande. Cliquez pour importer un modèle, puis remplissez ses champs :
@@ -70,8 +95,6 @@ data:
 ```
 
 `switch.orb_jarvis_assistant_speaking` est allumé pendant qu'il parle.
-
-**Le briefing du jour est déjà inclus** : dites « Donne-moi le briefing » (météo, rendez-vous, alarme, portes et fenêtres).
 
 ## École (Pronote)
 
@@ -101,6 +124,8 @@ avec exactement ce nom (le prénom sans accent), puis **exposez-le** à l'assist
 - Les outils d'analyse d'image sont téléchargés depuis jsDelivr et Google, seulement si le regard est activé.
 - Ce que vous dites, et ce que l'IA lit pour répondre (rendez-vous, capteurs, prénom reconnu…), est envoyé aux
   services choisis dans votre assistant vocal.
+- Un message laissé à quelqu'un est dit à voix haute devant l'écran qui reconnaît son visage. La reconnaissance peut
+  se tromper : n'y mettez rien de confidentiel.
 - Reconnaître un visage n'est **pas** une sécurité : n'ouvrez rien et ne désarmez rien avec.
 
 ## English
@@ -118,7 +143,12 @@ An orb that listens, answers out loud, controls your home and shows cards. Test 
 3. **Add it.** [![Ajouter](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=orb_jarvis_assistant) Reload the page: it is in the sidebar. Tap the orb and allow the microphone.
 
 The microphone needs `https` or the companion app. Optional: wake word (openWakeWord), wake by looking, face
-recognition (👤 button). The daily briefing is built in: ask for “my briefing”.
+recognition (👤 button). In full screen, administrators can tap 🩺 to check the microphone, voice, AI and camera.
+
+It can also do timers (“10 minutes for the pasta”) and reminders, your shopping list (expose a to-do list), music
+controls, an energy chart (needs the Energy dashboard), messages said when the camera recognises someone (“tell Léa to
+tidy her room”) and a daily briefing. The settings offer a personal greeting, colours, orb shapes, festive looks and a
+night mode.
 
 | Ready-made announcements | |
 |---|---|
@@ -132,6 +162,6 @@ Change the message field to English after importing. For your own automations, u
 `orb_jarvis_assistant.announce` with a `message`.
 
 Images are analysed on the device and no photo is kept. What you say, and what the AI reads to answer, goes to the
-services chosen in your voice assistant. Face recognition is not a security feature.
+services chosen in your voice assistant. Face recognition is not a security feature: do not leave confidential messages.
 
 This project is not affiliated with Marvel, Disney or Home Assistant. MIT licence.

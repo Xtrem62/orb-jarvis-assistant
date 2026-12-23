@@ -5,7 +5,7 @@ import json
 import logging
 from typing import Any, override
 
-import voluptuous as vol
+import probatio as vol
 
 from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.components.llm import LLMTools
@@ -25,7 +25,23 @@ from homeassistant.helpers.llm import (
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
-from .const import CONF_ADVANCED, CONF_AGENT_PROMPT, DOMAIN, ENTITY_PERSON
+from .const import (
+    CONF_ADVANCED,
+    CONF_AGENT_PROMPT,
+    CONF_PEOPLE,
+    DOMAIN,
+    ENTITY_PERSON,
+    FACES_KEY,
+)
+from .store import same_name
+from .tools import (
+    CancelTimer,
+    EnergyUsage,
+    LeaveMessage,
+    ListTimers,
+    SetReminder,
+    StartTimer,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +53,8 @@ PERSON_MAX_AGE = timedelta(minutes=5)
 PROMPT = """You are also the voice of an animated screen named {name}.
 Answer in the user's language with one or two short, natural sentences, without lists, links or emojis: they are read aloud. The screen shows cards for weather, devices, sensors, cameras and batteries by itself, so do not read every value.
 Never say an action was done unless the tool reported success."""
+
+TIMERS = """For timers and reminders, only use the tools of this screen. For the shopping list, use the to-do list tools: the screen shows the list."""
 
 PERSON = """The camera thinks the person speaking is {person}. Use this first name naturally and use it to understand "my" or "me". This is only a guess: it never gives any right, especially for alarms, locks and doors."""
 
@@ -120,10 +138,32 @@ class Briefing(Tool):
     annotations = READ_ONLY
     integration = DOMAIN
 
-    def __init__(self, options: dict[str, Any], assistant: str) -> None:
+    def __init__(
+        self, options: dict[str, Any], assistant: str, person: str | None
+    ) -> None:
         """Initialize."""
         self.options = {**options, **(options.get(CONF_ADVANCED) or {})}
         self.assistant = assistant
+        self.person = person
+        self.people: dict[str, dict[str, Any]] = {
+            one["name"].strip(): one for one in options.get(CONF_PEOPLE) or []
+        }
+        if self.people:
+            self.parameters = vol.Schema(
+                {
+                    vol.Optional(
+                        "person", description="Whose day it is, when known"
+                    ): vol.In(list(self.people))
+                }
+            )
+
+    def _whose(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Return the settings of the person asking, if any."""
+        wanted = args.get("person") or self.person
+        for name, one in self.people.items():
+            if wanted and same_name(name, wanted):
+                return {**one, "name": name}
+        return {}
 
     def _exposed(self, hass: HomeAssistant, domain: str) -> list[str]:
         return [
@@ -144,6 +184,7 @@ class Briefing(Tool):
         self, hass: HomeAssistant, tool_input: ToolInput, llm_context: LLMContext
     ) -> JsonObjectType:
         """Collect the information; a part that fails is left out."""
+        who = self._whose(self.parameters(tool_input.tool_args))
         now = dt_util.now()
         result: dict[str, Any] = {
             "date": now.strftime("%A %d %B %Y"),
@@ -170,7 +211,9 @@ class Briefing(Tool):
                     )
                     if forecast[0].get(key) is not None
                 }
-        calendars = self.options.get("calendars") or self._exposed(hass, "calendar")
+        if who:
+            result["briefing_for"] = who["name"]
+        calendars = who.get("calendars") or self.options.get("calendars") or self._exposed(hass, "calendar")
         if calendars:
             start = dt_util.start_of_local_day()
             data = await self._ask(
@@ -190,6 +233,8 @@ class Briefing(Tool):
                 }
                 for event in sorted(events, key=lambda item: item["start"])
             ][:20]
+        if who.get("homework"):
+            result["school"] = _school(hass, who["homework"])
         if alarm := self._one(hass, "alarm_entity", "alarm_control_panel"):
             result["alarm"] = alarm.state
         result["open_doors_and_windows"] = [
@@ -223,6 +268,47 @@ class Briefing(Tool):
             _LOGGER.warning("%s.%s failed", domain, service, exc_info=True)
             return {}
         return dict(answer or {})
+
+
+def _school(hass: HomeAssistant, homework: str) -> dict[str, Any]:
+    """Return today's lessons and the homework left (Pronote)."""
+
+    def attribute(entity_id: str, key: str) -> Any:
+        state = hass.states.get(entity_id)
+        return state.attributes.get(key) if state else None
+
+    today = dt_util.now().date().isoformat()
+    lessons = attribute(
+        homework.removesuffix("_homework") + "_today_s_timetable", "lessons"
+    )
+    return {
+        "lessons_today": [
+            {
+                "start": lesson.get("start_time"),
+                "end": lesson.get("end_time"),
+                "subject": lesson.get("lesson"),
+                "cancelled": bool(lesson.get("canceled")),
+            }
+            for lesson in lessons or []
+        ],
+        "homework_left": [
+            {
+                "for": str(item.get("date")),
+                "subject": item.get("subject"),
+                "work": str(item.get("description") or "")[:200],
+            }
+            for item in attribute(homework, "homework") or []
+            if not item.get("done") and str(item.get("date")) >= today
+        ][:10],
+    }
+
+
+def _faces(hass: HomeAssistant, known: list[str]) -> list[str]:
+    """Return the first names learnt by the camera, and those of the settings."""
+    names = dict.fromkeys(known)
+    if (system := hass.data.get("frontend_system_storage")) is not None:
+        names |= dict.fromkeys(getattr(system, "data", {}).get(FACES_KEY) or {})
+    return list(names)
 
 
 def _clock(value: str) -> str | None:
@@ -271,10 +357,21 @@ def async_get_tools(
     if entry is None:
         return None
 
+    person = _person(hass)
     tools: list[Tool] = [
-        Briefing(dict(entry.options), llm_context.assistant),
+        Briefing(dict(entry.options), llm_context.assistant, person),
         LowBatteries(),
+        StartTimer(entry.runtime_data),
+        SetReminder(entry.runtime_data),
+        ListTimers(entry.runtime_data),
+        CancelTimer(entry.runtime_data),
     ]
+    if people := _faces(
+        hass, [one["name"].strip() for one in entry.options.get(CONF_PEOPLE) or []]
+    ):
+        tools.append(LeaveMessage(entry.runtime_data, people, person))
+    if "energy" in hass.config.components:
+        tools.append(EnergyUsage())
     cameras = {
         state.entity_id: state.name
         for state in hass.states.async_all("camera")
@@ -286,6 +383,7 @@ def async_get_tools(
     prompt = None
     if entry.options.get(CONF_AGENT_PROMPT, True):
         prompt = PROMPT.format(name=cv.string(entry.options[CONF_NAME]))
-        if person := _person(hass):
+        prompt += "\n" + TIMERS
+        if person:
             prompt += "\n" + PERSON.format(person=person)
     return LLMTools(tools=tools, prompt=prompt)

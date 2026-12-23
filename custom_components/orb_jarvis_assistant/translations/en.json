@@ -43,7 +43,9 @@
           "faces": "Recognise faces",
           "agent_prompt": "Give instructions to the AI",
           "sidebar": "Page in the sidebar",
-          "advanced": "Advanced card options"
+          "advanced": "Advanced card options",
+          "todo_entity": "Shopping list",
+          "media_player": "Music player"
         },
         "data_description": {
           "name": "Name shown on the screen and in the sidebar.",
@@ -54,13 +56,53 @@
           "look_to_wake": "0: off. Otherwise the front camera stays on while the page is shown. Images never leave the device.",
           "faces": "Teach faces with the 👤 button. Needs wake by looking.",
           "agent_prompt": "Short spoken answers and the name of the person recognised.",
-          "advanced": "Any option of the card, as key: value."
+          "advanced": "Any option of the card, as key: value.",
+          "todo_entity": "Empty: the first list found.",
+          "media_player": "Empty: the one playing."
+        },
+        "sections": {
+          "family": {
+            "name": "Family",
+            "description": "Works with face recognition.",
+            "data": {
+              "greet_people": "Greet each person",
+              "people": "People"
+            },
+            "data_description": {
+              "greet_people": "The first time a face is recognised in the day, with their briefing. Uses the AI.",
+              "people": "The same first name as the face you taught."
+            }
+          },
+          "style": {
+            "name": "Style",
+            "data": {
+              "theme": "Colours",
+              "shape": "Orb shape",
+              "season": "Festive look"
+            },
+            "data_description": {
+              "season": "Automatic: Halloween from 24 to 31 October, Christmas from 1 to 26 December."
+            }
+          },
+          "night": {
+            "name": "Night",
+            "description": "The screen dims and the voice is lower.",
+            "data": {
+              "night_from": "From",
+              "night_until": "To",
+              "night_volume": "Voice volume"
+            },
+            "data_description": {
+              "night_volume": "On the screen, not on a speaker. The siren and timers keep their volume."
+            }
+          }
         }
       }
     },
     "error": {
       "empty_name": "Enter a name",
-      "not_a_mapping": "Use key: value lines"
+      "not_a_mapping": "Use key: value lines",
+      "night_hours": "Give both night hours"
     }
   },
   "entity": {
@@ -76,6 +118,11 @@
       "speaking": {
         "name": "Orb Jarvis speaking"
       }
+    },
+    "sensor": {
+      "timers": {
+        "name": "Orb Jarvis timers"
+      }
     }
   },
   "services": {
@@ -87,6 +134,83 @@
           "name": "Message",
           "description": "Text to say, 240 characters at most."
         }
+      }
+    },
+    "start_timer": {
+      "name": "Start a timer",
+      "description": "Shows a countdown, then rings on the open screens.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "24 hours at most."
+        },
+        "name": {
+          "name": "Name",
+          "description": "What you are waiting for."
+        }
+      }
+    },
+    "cancel_timer": {
+      "name": "Cancel a timer",
+      "description": "Cancels a timer or reminder, or stops the ringing.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "In the attributes of the timers sensor."
+        }
+      }
+    },
+    "person_seen": {
+      "name": "Person recognised",
+      "description": "Used by the card: returns the messages left for this person and deletes them.",
+      "fields": {
+        "name": {
+          "name": "First name",
+          "description": "The first name of the face you taught."
+        }
+      }
+    }
+  },
+  "selector": {
+    "people": {
+      "fields": {
+        "name": {
+          "name": "First name"
+        },
+        "calendars": {
+          "name": "Their calendars"
+        },
+        "homework": {
+          "name": "Their homework (Pronote sensor “…_homework”)"
+        }
+      }
+    },
+    "theme": {
+      "options": {
+        "classic": "Classic",
+        "ocean": "Ocean",
+        "forest": "Forest",
+        "ember": "Ember",
+        "gold": "Gold",
+        "rose": "Rose",
+        "violet": "Violet",
+        "white": "White"
+      }
+    },
+    "shape": {
+      "options": {
+        "orb": "Orb",
+        "crystal": "Crystal",
+        "ring": "Ring",
+        "flower": "Flower"
+      }
+    },
+    "season": {
+      "options": {
+        "off": "None",
+        "auto": "Automatic",
+        "christmas": "Christmas",
+        "halloween": "Halloween"
       }
     }
   }

@@ -28,6 +28,12 @@ const DEFAULTS = {
   alarm_alert: true,
   alarm_siren: true,
   announce_entity: "text.orb_jarvis_assistant_announcement",
+  timers_entity: "sensor.orb_jarvis_assistant_timers",
+  theme: "classic",
+  shape: "orb",
+  season: "off",
+  night_volume: 40,
+  diagnostic_button: true,
 };
 
 // [français, anglais]
@@ -37,6 +43,17 @@ const TEXT = {
   sec_home: ["Ma maison", "My home"],
   sec_screen: ["Affichage", "Display"],
   sec_time: ["Durée des cartes", "Card durations"],
+  sec_style: ["Style et nuit", "Style and night"],
+  theme: ["Couleurs", "Colours"],
+  shape: ["Forme de l'orbe", "Orb shape"],
+  season: ["Ambiance de fête", "Festive look"],
+  night_from: ["Nuit : de", "Night: from"],
+  night_until: ["Nuit : à", "Night: to"],
+  night_volume: ["Volume de la voix la nuit (%)", "Voice volume at night (%)"],
+  todo_entity: ["Liste de courses", "Shopping list"],
+  media_player: ["Lecteur de musique", "Music player"],
+  diagnostic_button: ["Bouton de diagnostic 🩺 (administrateurs)", "Check-up button 🩺 (administrators)"],
+  timers_entity: ["Capteur des minuteurs", "Timers sensor"],
   sec_more: ["Avancé", "Advanced"],
   name: ["Nom de l'assistant", "Assistant name"],
   greeting: ["Message d'accueil", "Greeting"],
@@ -92,6 +109,12 @@ const TEXT = {
   people_missing: ["Le module orb-faces n'est pas installé.", "The orb-faces module is not installed."],
   people_need: ["Activez « Réveil par le regard » pour que la carte reconnaisse les visages.", "Turn on “Wake by looking” so the card can recognise faces."],
 };
+const CHOICES = {
+  classic: ["Classique", "Classic"], ocean: ["Océan", "Ocean"], forest: ["Forêt", "Forest"], ember: ["Braise", "Ember"],
+  gold: ["Or", "Gold"], rose: ["Rose", "Rose"], violet: ["Violet", "Violet"], white: ["Blanc", "White"],
+  orb: ["Orbe", "Orb"], crystal: ["Cristal", "Crystal"], ring: ["Anneau", "Ring"], flower: ["Fleur", "Flower"],
+  off: ["Aucune", "None"], auto: ["Automatique", "Automatic"], christmas: ["Noël", "Christmas"], halloween: ["Halloween", "Halloween"],
+};
 const DAYS = {
   mon: ["Lundi", "Monday"],
   tue: ["Mardi", "Tuesday"],
@@ -122,6 +145,8 @@ const entity = (name, domain, more = {}) => ({ name, selector: { entity: { filte
 function schema(t) {
   const section = (title, icon, items, expanded = false) => ({ type: "expandable", name: "", flatten: true, title: t(title), icon, expanded, schema: items });
   const grid = (items) => ({ type: "grid", name: "", schema: items });
+  const pick = (name, list) => ({ name, selector: { select: { mode: "dropdown", options: list.map((v) => ({ value: v, label: t(v, CHOICES) })) } } });
+  const time = (name) => ({ name, selector: { time: {} } });
   return [
     section("sec_assistant", "mdi:account-voice", [text("name"), text("greeting"), { name: "pipeline_id", selector: { assist_pipeline: {} } }, grid([text("color"), text("size")]), bool("fullscreen")], true),
     section("sec_voice", "mdi:microphone", [
@@ -157,14 +182,23 @@ function schema(t) {
           },
         },
       },
+      entity("todo_entity", "todo"),
+      entity("media_player", "media_player"),
       entity("ignore_entities", "binary_sensor", { multiple: true }),
       num("battery_threshold", 1, 50),
     ]),
     section("sec_screen", "mdi:monitor", ["idle_screen", "keep_screen_on", "show_text_input", "show_widgets", "text_with_cards", "alarm_alert", "alarm_siren"].map(bool)),
+    section("sec_style", "mdi:palette", [
+      pick("theme", ["classic", "ocean", "forest", "ember", "gold", "rose", "violet", "white"]),
+      pick("shape", ["orb", "crystal", "ring", "flower"]),
+      pick("season", ["off", "auto", "christmas", "halloween"]),
+      grid([time("night_from"), time("night_until")]),
+      num("night_volume", 5, 100, 5),
+    ]),
     section("sec_time", "mdi:timer-outline", [
       grid(["text_seconds", "weather_seconds", "device_seconds", "sensors_seconds", "school_seconds", "doorbell_seconds"].map((n) => num(n, n === "text_seconds" ? 0 : 5, 600))),
     ]),
-    section("sec_more", "mdi:cog", [entity("speaking_entity", ["switch", "input_boolean"]), entity("announce_entity", ["text", "input_text"])]),
+    section("sec_more", "mdi:cog", [entity("speaking_entity", ["switch", "input_boolean"]), entity("announce_entity", ["text", "input_text"]), entity("timers_entity", "sensor"), bool("diagnostic_button")]),
   ];
 }
 

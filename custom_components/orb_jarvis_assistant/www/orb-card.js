@@ -8,7 +8,7 @@
  * La carte se charge de l'orbe, du micro et de la lecture audio.
  */
 
-const CARD_VERSION = "2.21.0";
+const CARD_VERSION = "2.22.0";
 
 // Textes : français si Home Assistant est en français, anglais sinon.
 const tx = (fr, en) =>
@@ -440,6 +440,7 @@ const STYLE = `
 // Bruit et contour de l'orbe, partagés par l'orbe et les particules :
 // les particules suivent exactement la même déformation que le bord.
 const ORB_COMMON = `
+uniform float uShape; // 0 orbe, 1 cristal, 2 anneau, 3 fleur
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -456,7 +457,11 @@ float orbRadius(vec2 dir, float t, float energy, float voice, float mic) {
   float wob = (noise(dir * 1.4 + vec2(t * 0.35, -t * 0.27)) - 0.5) * (0.03 + 0.05 * energy)
             + (noise(dir * 2.6 + vec2(-t * 2.2, t * 1.7)) - 0.5) * 0.16 * voice
             + (noise(dir * 3.0 + vec2(t * 1.4, t * 1.1)) - 0.5) * 0.08 * mic;
-  return 0.6 * (1.0 + 0.015 * sin(t * 1.3) + 0.07 * voice + 0.04 * mic + wob);
+  float r = 0.6 * (1.0 + 0.015 * sin(t * 1.3) + 0.07 * voice + 0.04 * mic + wob);
+  float a = atan(dir.y, dir.x);
+  if (uShape > 2.5) r *= 0.96 + 0.09 * cos(6.0 * a + t * 0.5);
+  else if (uShape > 0.5 && uShape < 1.5) r *= 0.93 / cos(mod(a + t * 0.1, 1.0472) - 0.5236);
+  return r;
 }
 `;
 
@@ -536,7 +541,13 @@ void main() {
   outside *= border;
   float aOut = clamp((halo * 0.7 + rip * 0.8) * border, 0.0, 1.0);
 
-  gl_FragColor = vec4(mix(outside, col, inside), mix(aOut, 1.0, inside));
+  vec4 px4 = vec4(mix(outside, col, inside), mix(aOut, 1.0, inside));
+  if (uShape > 1.5 && uShape < 2.5) { // anneau : le centre s'ouvre
+    float wall = smoothstep(0.6, 0.74, length(q));
+    float haze = exp(-(0.74 - min(length(q), 0.74)) * 7.0) * (0.22 + 0.4 * uVoice);
+    px4 = mix(vec4(glow * haze, haze * 0.6), px4, wall);
+  }
+  gl_FragColor = px4;
 }
 `;
 
@@ -1413,7 +1424,7 @@ class AvatarAssistantCard extends HTMLElement {
     }
     const open = this._openingIds().filter((id) => h.states[id]?.state === "on");
     items.push(open.length
-      ? ["warn", ICON_DOOR_S, `${open.length > 2 ? `${open.length} ouvertures` : open.map((id) => (h.states[id].attributes.friendly_name || id).replace(/\s*\?$/, "").replace(/^capteur\s+/i, "").trim().replace(/^./, (c) => c.toUpperCase())).join(", ")} : ouvert${open.length > 1 ? "s" : ""}`]
+      ? ["warn", ICON_DOOR_S, `${open.length > 2 ? `${open.length} ${tx("ouvertures", "openings")}` : open.map((id) => (h.states[id].attributes.friendly_name || id).replace(/\s*\?$/, "").replace(/^capteur\s+/i, "").trim().replace(/^./, (c) => c.toUpperCase())).join(", ")}${tx(` : ouvert${open.length > 1 ? "s" : ""}`, ": open")}`]
       : ["ok", ICON_DOOR_S, tx("Tout est fermé", "Everything is closed")]);
     const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
     const td = days.indexOf(String(this._config.trash_day || "").toLowerCase().slice(0, 3));
@@ -1959,7 +1970,7 @@ class AvatarAssistantCard extends HTMLElement {
     };
     try {
       this._orbProg = program(ORB_VERTEX, ORB_FRAGMENT, "aPos", new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [
-        "uRes", "uTime", "uA", "uB", "uEnergy", "uVoice", "uMic", "uThink", "uListen", "uLook",
+        "uRes", "uTime", "uA", "uB", "uEnergy", "uVoice", "uMic", "uThink", "uListen", "uLook", "uShape",
       ]);
       const pts = new Float32Array(PARTICLE_COUNT * 4);
       for (let i = 0; i < PARTICLE_COUNT; i++) {
@@ -1969,7 +1980,7 @@ class AvatarAssistantCard extends HTMLElement {
         pts[i * 4 + 3] = Math.random(); // graine
       }
       this._partProg = program(PARTICLE_VERTEX, PARTICLE_FRAGMENT, "aP", pts, [
-        "uTime", "uEnergy", "uVoice", "uMic", "uThink", "uListen", "uSize", "uA", "uB",
+        "uTime", "uEnergy", "uVoice", "uMic", "uThink", "uListen", "uSize", "uA", "uB", "uShape",
       ]);
       gl.clearColor(0, 0, 0, 0);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // couleurs prémultipliées
@@ -2074,6 +2085,7 @@ class AvatarAssistantCard extends HTMLElement {
       gl.uniform1f(u.uThink, o.think);
       gl.uniform1f(u.uListen, o.listen);
       gl.uniform2f(u.uLook, o.lx, o.ly);
+      gl.uniform1f(u.uShape, this._shape || 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       gl.enable(gl.BLEND);
@@ -2085,6 +2097,7 @@ class AvatarAssistantCard extends HTMLElement {
       gl.uniform1f(u.uThink, o.think);
       gl.uniform1f(u.uListen, o.listen);
       gl.uniform1f(u.uSize, w / 190);
+      gl.uniform1f(u.uShape, this._shape || 0);
       gl.uniform3fv(u.uA, a);
       gl.uniform3fv(u.uB, b);
       gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT);
@@ -2120,7 +2133,9 @@ class AvatarAssistantCard extends HTMLElement {
       this._analyser.fftSize = 512;
       this._analyser.smoothingTimeConstant = 0.5;
       this._freqBuf = new Uint8Array(this._analyser.frequencyBinCount);
-      this._analyser.connect(this._audioCtx.destination);
+      this._voiceOut = this._audioCtx.createGain(); // plus bas la nuit (orb-more)
+      this._voiceOut.gain.value = this._volume ?? 1;
+      this._analyser.connect(this._voiceOut).connect(this._audioCtx.destination);
     }
     if (this._audioCtx.state === "suspended") this._audioCtx.resume();
     return this._audioCtx;
@@ -2179,6 +2194,7 @@ class AvatarAssistantCard extends HTMLElement {
     }
     return new Promise((resolve) => {
       const audio = new Audio(abs.href);
+      audio.volume = this._volume ?? 1;
       this._audio = audio;
       this._analysing = false; // l'orbe simulera la parole
       audio.onended = () => resolve(true);

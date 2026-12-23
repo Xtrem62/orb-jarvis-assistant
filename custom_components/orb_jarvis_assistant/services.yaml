@@ -6,3 +6,27 @@ announce:
       selector:
         text:
           multiline: true
+start_timer:
+  fields:
+    duration:
+      required: true
+      default:
+        minutes: 10
+      selector:
+        duration:
+    name:
+      example: "Pâtes"
+      selector:
+        text:
+cancel_timer:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+person_seen:
+  fields:
+    name:
+      required: true
+      selector:
+        text:

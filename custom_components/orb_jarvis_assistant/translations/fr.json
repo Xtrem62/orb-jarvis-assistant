@@ -43,7 +43,9 @@
           "faces": "Reconnaître les visages",
           "agent_prompt": "Donner les consignes à l'IA",
           "sidebar": "Page dans la barre latérale",
-          "advanced": "Options avancées de la carte"
+          "advanced": "Options avancées de la carte",
+          "todo_entity": "Liste de courses",
+          "media_player": "Lecteur de musique"
         },
         "data_description": {
           "name": "Nom affiché à l'écran et dans la barre latérale.",
@@ -54,13 +56,53 @@
           "look_to_wake": "0 : non. Sinon la caméra avant reste allumée tant que la page est affichée. Les images ne quittent pas l'appareil.",
           "faces": "Les visages s'apprennent avec le bouton 👤. Demande le réveil par le regard.",
           "agent_prompt": "Réponses courtes à l'oral et nom de la personne reconnue.",
-          "advanced": "Toute option de la carte, sous la forme clé : valeur."
+          "advanced": "Toute option de la carte, sous la forme clé : valeur.",
+          "todo_entity": "Vide : la première liste trouvée.",
+          "media_player": "Vide : celui qui joue."
+        },
+        "sections": {
+          "family": {
+            "name": "Famille",
+            "description": "Fonctionne avec la reconnaissance des visages.",
+            "data": {
+              "greet_people": "Dire bonjour à chacun",
+              "people": "Personnes"
+            },
+            "data_description": {
+              "greet_people": "La première fois de la journée qu'un visage est reconnu, avec son point du jour. Utilise l'IA.",
+              "people": "Le même prénom que le visage appris."
+            }
+          },
+          "style": {
+            "name": "Style",
+            "data": {
+              "theme": "Couleurs",
+              "shape": "Forme de l'orbe",
+              "season": "Ambiance de fête"
+            },
+            "data_description": {
+              "season": "Automatique : Halloween du 24 au 31 octobre, Noël du 1er au 26 décembre."
+            }
+          },
+          "night": {
+            "name": "Nuit",
+            "description": "L'écran s'assombrit et la voix baisse.",
+            "data": {
+              "night_from": "De",
+              "night_until": "À",
+              "night_volume": "Volume de la voix"
+            },
+            "data_description": {
+              "night_volume": "Sur l'écran, pas sur une enceinte. La sirène et les minuteurs gardent leur volume."
+            }
+          }
         }
       }
     },
     "error": {
       "empty_name": "Indiquez un nom",
-      "not_a_mapping": "Écrivez des lignes clé : valeur"
+      "not_a_mapping": "Écrivez des lignes clé : valeur",
+      "night_hours": "Donnez les deux heures de la nuit"
     }
   },
   "entity": {
@@ -76,6 +118,11 @@
       "speaking": {
         "name": "Orb Jarvis parle"
       }
+    },
+    "sensor": {
+      "timers": {
+        "name": "Orb Jarvis minuteurs"
+      }
     }
   },
   "services": {
@@ -87,6 +134,83 @@
           "name": "Message",
           "description": "Texte à dire, 240 caractères au plus."
         }
+      }
+    },
+    "start_timer": {
+      "name": "Démarrer un minuteur",
+      "description": "Affiche un compte à rebours, puis sonne sur les écrans ouverts.",
+      "fields": {
+        "duration": {
+          "name": "Durée",
+          "description": "24 heures au plus."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Ce que vous attendez."
+        }
+      }
+    },
+    "cancel_timer": {
+      "name": "Annuler un minuteur",
+      "description": "Annule un minuteur ou un rappel, ou arrête la sonnerie.",
+      "fields": {
+        "id": {
+          "name": "Id",
+          "description": "Dans les attributs du capteur des minuteurs."
+        }
+      }
+    },
+    "person_seen": {
+      "name": "Personne reconnue",
+      "description": "Utilisée par la carte : renvoie les messages laissés à cette personne et les efface.",
+      "fields": {
+        "name": {
+          "name": "Prénom",
+          "description": "Le prénom du visage appris."
+        }
+      }
+    }
+  },
+  "selector": {
+    "people": {
+      "fields": {
+        "name": {
+          "name": "Prénom"
+        },
+        "calendars": {
+          "name": "Ses agendas"
+        },
+        "homework": {
+          "name": "Ses devoirs (capteur Pronote « …_homework »)"
+        }
+      }
+    },
+    "theme": {
+      "options": {
+        "classic": "Classique",
+        "ocean": "Océan",
+        "forest": "Forêt",
+        "ember": "Braise",
+        "gold": "Or",
+        "rose": "Rose",
+        "violet": "Violet",
+        "white": "Blanc"
+      }
+    },
+    "shape": {
+      "options": {
+        "orb": "Orbe",
+        "crystal": "Cristal",
+        "ring": "Anneau",
+        "flower": "Fleur"
+      }
+    },
+    "season": {
+      "options": {
+        "off": "Aucune",
+        "auto": "Automatique",
+        "christmas": "Noël",
+        "halloween": "Halloween"
       }
     }
   }
