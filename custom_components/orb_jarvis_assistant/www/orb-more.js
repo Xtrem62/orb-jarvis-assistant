@@ -1,6 +1,6 @@
 // Complément de orb-jarvis-card : minuteurs, liste de courses, musique, énergie, messages de la
 // famille, bonjour personnalisé, thèmes, ambiances, mode nuit et page de diagnostic 🩺.
-const MORE_VERSION = "1.1.0";
+const MORE_VERSION = "1.1.1";
 const DOMAIN = "orb_jarvis_assistant";
 
 const tx = (fr, en) =>
@@ -988,6 +988,10 @@ customElements.whenDefined("orb-jarvis-card").then((Card) => {
   };
   after("setConfig", function () {
     more(this)?.config();
+  });
+  // Carte affichée avant le chargement de ce fichier : on s'y accroche à la première image dessinée.
+  after("_tick", function () {
+    if (!this._more) more(this);
   });
   after("connectedCallback", function () {
     this._more?.start();
