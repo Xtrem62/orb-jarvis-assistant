@@ -1,6 +1,6 @@
 // Complément de orb-jarvis-card : minuteurs, liste de courses, musique, énergie, messages de la
 // famille, bonjour personnalisé, thèmes, ambiances, mode nuit et page de diagnostic 🩺.
-const MORE_VERSION = "1.0.0";
+const MORE_VERSION = "1.1.0";
 const DOMAIN = "orb_jarvis_assistant";
 
 const tx = (fr, en) =>
@@ -40,6 +40,24 @@ const CSS = `
   .stage svg.count { position: absolute; inset: -4%; width: 108%; height: 108%; transform: rotate(-90deg); pointer-events: none; overflow: visible; }
   .stage svg.count circle { fill: none; stroke-width: 1.6; stroke: color-mix(in srgb, var(--c) 18%, transparent); }
   .stage svg.count .left { stroke: var(--c); stroke-linecap: round; transition: stroke-dashoffset .5s linear; }
+  /* Bonjour : plusieurs cartes à la fois, plus serrées sur les petits écrans */
+  .widgets[data-brief] > .wg { flex-shrink: 0; }
+  @media (orientation: landscape) and (max-height: 760px), (max-width: 500px) {
+    .widgets[data-brief] :is(.wx-fc, .wx-loc, .wx-meta) { display: none; }
+    .widgets[data-brief] { zoom: .85; }
+  }
+  @media (orientation: landscape) and (max-height: 860px) {
+    .widgets[data-brief] :is(.wx-fc, .wx-loc, .wx-meta) { display: none; }
+  }
+  /* Qui est à la maison : vert présent, rouge absent, gris inconnu */
+  .pp { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 10px 6px; padding: 8px 0 4px; }
+  .pp div { --p: #9aa0a6; width: 68px; text-align: center; font-size: 13px; line-height: 1.35; }
+  .pp .home { --p: #4caf50; }
+  .pp .away { --p: #f44336; }
+  .pp i { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto 6px; box-sizing: border-box; border-radius: 50%;
+    border: 3px solid var(--p); box-shadow: 0 0 12px var(--p); background: #8883 center / cover; font: 500 22px/1 inherit; font-style: normal; }
+  .pp .away i { filter: saturate(.5); }
+  .pp small { display: block; color: var(--p); }
   .pn .ic { font-size: 24px; width: 34px; text-align: center; flex: none; }
   .td { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; font-size: .92em; color: inherit; background: none; border: 0;
     border-top: 1px solid color-mix(in srgb, var(--c) 12%, transparent); padding: 8px 2px; cursor: pointer; }
@@ -81,6 +99,7 @@ const CSS = `
   @media (prefers-reduced-motion: reduce) { .season { display: none; } .tm.ring { animation: none; } }
 `;
 
+const HOME_TOOL = /who_is_home$/;
 const make = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -317,10 +336,14 @@ class More {
       const name = call.tool_name || "";
       if (/^todo__|HassList|HassShoppingList/.test(name)) run.todo = call.tool_args?.name || call.tool_args?.todo_list || true;
       if (/HassMedia|HassSetVolume/.test(name)) run.music = true;
+      if (/daily_briefing$/.test(name)) run.brief = run.brief || {};
+      if (HOME_TOOL.test(name) && this.card._config.show_widgets) this.card._cardsOnly(true);
     }
     if (delta.role !== "tool_result") return;
     const data = delta.result?.data || delta.tool_result || {};
     if (/energy_usage$/.test(delta.tool_name || "") && data.chart?.length) run.energy = data;
+    if (/daily_briefing$/.test(delta.tool_name || "") && data.date) run.brief = data;
+    if (HOME_TOOL.test(delta.tool_name || "") && data.people) run.people = data.people;
   }
 
   show(run) {
@@ -328,6 +351,77 @@ class More {
     if (run.todo || TODO_WORDS.test(text)) this.showList(typeof run.todo === "string" ? run.todo : "", text);
     if (run.energy) this.showEnergy(run.energy);
     if (run.music || MUSIC_WORDS.test(text)) this.showMusic(run.player);
+    this.card._widgets.toggleAttribute("data-brief", !!run.brief);
+    if (run.brief) this.showBriefing(run);
+    if (run.people) this.showPeople(run.people);
+  }
+
+  // ---------- Qui est à la maison ----------
+  // people : { prénom: "person.…" }. La carte suit les arrivées et les départs tant qu'elle est affichée.
+  showPeople(people) {
+    const all = Object.entries(people).filter(([, id]) => this.hass.states[id]);
+    if (all.length) this.card._panel("people", null, (el) => this.drawPeople(el, all), () => all.map(([, id]) => id));
+  }
+
+  drawPeople(el, all) {
+    const state = (id) => this.hass.states[id]?.state;
+    const head = el.querySelector(".pn-h");
+    head.textContent = "";
+    const t = make("div");
+    const n = all.filter(([, id]) => state(id) === "home").length;
+    const unsure = all.some(([, id]) => ["unknown", "unavailable"].includes(state(id)));
+    t.append(make("b", "", tx("À la maison", "At home")), make("small", "", n ? `${n} ${tx("sur", "of")} ${all.length}` : unsure ? tx("Présence incertaine", "Not sure") : tx("Personne", "Nobody")));
+    head.append(make("span", "ic", "🏠"), t);
+    const list = make("div", "pp");
+    for (const [name, id] of all) {
+      const s = state(id);
+      const lost = !s || s === "unknown" || s === "unavailable";
+      const one = make("div", lost ? "" : s === "home" ? "home" : "away");
+      const face = make("i");
+      const pic = this.hass.states[id]?.attributes.entity_picture;
+      if (pic) face.style.backgroundImage = `url(${JSON.stringify(pic)})`;
+      else face.textContent = name[0];
+      one.append(face, name, make("small", "", lost ? tx("Inconnu", "Unknown") : s === "home" ? tx("Présent", "Home") : tx("Absent", "Away")));
+      list.append(one);
+    }
+    el.querySelector(".pn-l").replaceChildren(list);
+  }
+
+  // ---------- Bonjour et briefing ----------
+  // Une carte par sujet annoncé, sous la météo : rendez-vous, ouvertures, alarme.
+  showBriefing(run) {
+    const c = this.card;
+    if (run.brief.appointments_today) c._panel("day", null, (el) => this.drawDay(el, run.brief), () => []);
+    c._showOpenings("");
+    const alarm = c._alarmEntity();
+    if (alarm) c._showDevices(run, [alarm]);
+    ['.pn[data-kind="day"]', '.pn[data-kind="open"]', `.dev[data-id="${alarm}"]`].forEach((q, i) => {
+      const el = c._widgets.querySelector(q);
+      if (!el) return;
+      el.style.order = i + 1;
+      c._armWidget(el, c._config.weather_seconds); // toutes les cartes partent ensemble
+    });
+  }
+
+  drawDay(el, brief) {
+    const list = Array.isArray(brief.appointments_today) ? brief.appointments_today : []; // sinon : une phrase pour l'IA
+    const off = brief.unavailable_calendars?.length;
+    const note = off ? tx("Un agenda ne répond pas", "A calendar is not responding") : list.length ? "" : tx("Aucun aujourd'hui", "None today");
+    const head = el.querySelector(".pn-h");
+    head.textContent = "";
+    const t = make("div");
+    const left = list.filter((e) => !e.over).length;
+    t.append(make("b", "", tx("Rendez-vous", "Appointments")), make("small", "", note || (left ? tx("Aujourd'hui", "Today") : tx("Plus rien aujourd'hui", "Nothing left today"))));
+    head.append(make("span", "ic", "📅"), t);
+    const rows = el.querySelector(".pn-l");
+    rows.textContent = "";
+    for (const e of list.slice(0, 5)) {
+      const row = make("div", "row");
+      if (e.over) row.style.opacity = 0.5;
+      row.append(make("span", "rn", e.title || "—"), make("span", "rv", /^\d/.test(e.start) ? e.start : tx("Journée", "All day")));
+      rows.append(row);
+    }
+    if (list.length > 5) rows.append(make("small", "", `+ ${list.length - 5}`));
   }
 
   // ---------- Liste de courses ----------
@@ -829,6 +923,52 @@ class More {
   }
 }
 
+// ---------- Écoute ----------
+// La carte décide elle-même de la fin de la phrase, dans tous les cas (mot d'activation, regard,
+// toucher, question de JARVIS) : le détecteur de Home Assistant attend 15 s quand personne ne parle.
+const BLOCK = 1024 / 16000; // 64 ms de son
+const WAIT = 5; // secondes sans parole avant de refermer
+const WAIT_WAKE = 6; // un peu plus après « Hey Jarvis »
+const LONGEST = 15; // au-delà, c'est une conversation autour
+const GAIN = 20; // volume de la voix remonté côté Home Assistant (0 à 31)
+
+const lowest = (list, n) => Math.min(...list.slice(-n));
+
+// Suit un bloc de son. Renvoie "vide" (personne n'a parlé), "long", "fin" (phrase finie) ou null.
+function hear(run, rms, silence, floor) {
+  const seen = (run.levels ||= []);
+  seen.push(rms);
+  if (seen.length > 96) seen.shift();
+  if (!run.woke) {
+    // Veille : le bruit de fond est le niveau le plus bas des 6 dernières secondes.
+    run.floor = lowest(seen, 96) * 1.3;
+    return null;
+  }
+  const ep = (run.ep ||= { t: 0, n: 0, speech: 0, silence: 0, peak: 0, started: false });
+  ep.t += BLOCK;
+  ep.n++;
+  // Fin du mot d'activation et petit bip : ce n'est pas la demande.
+  if (ep.t < (run.direct ? 0.35 : 0.9)) return null;
+  let noise = run.floor ?? floor ?? 0;
+  // Le micro amplifie le bruit quand la voix s'arrête : on suit ce bruit sur la dernière seconde et demie.
+  if (ep.n >= 24) noise = Math.max(noise, lowest(seen, 24) * 1.3);
+  let limit = Math.max(0.006, noise * 2.2);
+  if (ep.started) limit = Math.max(Math.min(limit, ep.peak * 0.5), ep.peak * 0.15, 0.006);
+  ep.limit = limit;
+  if (rms > limit) {
+    ep.speech += BLOCK;
+    ep.silence = 0;
+    ep.peak = Math.max(ep.peak, rms);
+    if (ep.speech >= 0.18) ep.started = true;
+  } else {
+    ep.silence += BLOCK;
+    if (!ep.started) ep.speech = ep.peak = 0;
+  }
+  if (!ep.started) return ep.t >= (run.direct ? WAIT : WAIT_WAKE) ? "vide" : null;
+  if (ep.silence >= silence) return "fin";
+  return ep.t >= LONGEST ? "long" : null;
+}
+
 customElements.whenDefined("orb-jarvis-card").then((Card) => {
   Card = Card || customElements.get("orb-jarvis-card");
   const P = Card.prototype;
@@ -861,6 +1001,42 @@ customElements.whenDefined("orb-jarvis-card").then((Card) => {
   after("_showSensors", function (run) {
     if (this._config.show_widgets) more(this)?.show(run);
   });
+  // Écoute : voir hear().
+  const startRun = P._startRun;
+  P._startRun = function (o) {
+    if (!["wake_word", "stt"].includes(o.start_stage)) return startRun.call(this, o);
+    const done = startRun.call(this, { ...o, input: { ...o.input, no_vad: true, auto_gain_dbfs: GAIN } });
+    const run = this._run;
+    if (run && o.start_stage === "stt") run.direct = run.wake = run.woke = true;
+    return done;
+  };
+  P._endpoint = function (run, rms) {
+    if (run.audioEnded) return;
+    const end = hear(run, rms, this._config.silence_seconds, this._floor);
+    if (run.floor != null) this._floor = run.floor;
+    if (!end) return;
+    // Pour régler l'écoute à distance : des chiffres, jamais de son ni de mots.
+    const n = (v) => (v || 0).toFixed(3);
+    this._regard?.log(`écoute ${MORE_VERSION} : ${end} en ${run.ep.t.toFixed(1)} s, voix ${run.ep.speech.toFixed(1)} s, pic ${n(run.ep.peak)}, seuil ${n(run.ep.limit)}, bruit ${n(this._floor)}, micro ${this._micMode || 0}`);
+    if (end === "fin") {
+      this._endAudioStream();
+      this._setState("thinking");
+      return;
+    }
+    run.audioEnded = true;
+    this._stopAll();
+    this._setState("idle", end === "vide" ? tx("Je n'ai rien entendu", "I heard nothing") : tx("Trop de bruit, redites-moi", "Too noisy, please repeat"));
+    this._scheduleWake(1200);
+  };
+  // Aucun mot reconnu : retour en veille tout de suite, sans message d'erreur.
+  const onEvent = P._onEvent;
+  P._onEvent = function (run, ev) {
+    const nothing = ev.type === "error" && ["stt-stream-failed", "stt-no-text-recognized"].includes(ev.data?.code);
+    if (!nothing || this._run !== run || !(this._mic?.peak >= 0.003)) return onEvent.call(this, run, ev);
+    this._stopAll();
+    this._setState("idle", tx("Je n'ai pas compris, redites-moi", "I did not catch that, please repeat"));
+    this._scheduleWake(400);
+  };
   // Un lecteur piloté : la carte musique remplace la petite vignette.
   const devices = P._showDevices;
   P._showDevices = function (run, ids) {

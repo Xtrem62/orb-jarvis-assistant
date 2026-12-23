@@ -68,12 +68,16 @@ Assistant : **[suivre le guide tablette](docs/tablette.md)**.
 | **Liste de courses** : exposez une liste de tâches à l'assistant | « Ajoute du lait à la liste » |
 | **Musique** : pochette, pause, suivant, volume | « Mets de la musique dans le salon » |
 | **Énergie** : graphique et appareils les plus gourmands, avec le tableau de bord Énergie | « On a consommé combien aujourd'hui ? » |
-| **Messages** : dits quand la caméra reconnaît la personne | « Dis à Léa de ranger sa chambre » |
+| **Messages sur téléphone** : une notification sur le téléphone de la personne | « Léa, range ta chambre », « Préviens tout le monde qu'on mange » |
+| **Messages en face à face** : dits quand la caméra reconnaît la personne | « Laisse un message à Léa : bon anniversaire » |
+| **Présence** : une carte avec la photo de chacun, en vert ou en rouge | « Qui est à la maison ? » |
 | **Briefing** : météo, rendez-vous, alarme, portes et fenêtres | « Donne-moi le briefing » |
 
 Dans les réglages (⚙) :
 
-- **Famille** : dire bonjour à chacun, une fois par jour, avec ses propres agendas et ses devoirs.
+- **Famille** : ajoutez chaque personne avec son prénom. Choisissez sa **présence** (sa personne dans Home Assistant)
+  pour « Qui est à la maison ? », et son **téléphone** (application Home Assistant avec les notifications autorisées)
+  pour les messages. Il peut aussi dire bonjour à chacun, une fois par jour, avec ses propres agendas et ses devoirs.
 - **Style** : huit couleurs, quatre formes d'orbe, ambiances Noël et Halloween.
 - **Nuit** : écran sombre et voix plus basse entre deux heures.
 
@@ -131,6 +135,8 @@ avec exactement ce nom (le prénom sans accent), puis **exposez-le** à l'assist
   services choisis dans votre assistant vocal.
 - Un message laissé à quelqu'un est dit à voix haute devant l'écran qui reconnaît son visage. La reconnaissance peut
   se tromper : n'y mettez rien de confidentiel.
+- Toute personne qui parle à l'assistant peut demander qui est à la maison ou envoyer un message, un visiteur aussi.
+  Laissez ces champs vides si vous ne le voulez pas. La présence suit les téléphones, pas les personnes.
 - Reconnaître un visage n'est **pas** une sécurité : n'ouvrez rien et ne désarmez rien avec.
 
 ## English
@@ -153,8 +159,10 @@ recognition (👤 button). In full screen, administrators can tap 🩺 to check 
 **Wall tablet:** [open Jarvis by itself at start-up, with no menu and no other dashboard](docs/tablette.md#a-tablet-just-for-jarvis).
 
 It can also do timers (“10 minutes for the pasta”) and reminders, your shopping list (expose a to-do list), music
-controls, an energy chart (needs the Energy dashboard), messages said when the camera recognises someone (“tell Léa to
-tidy her room”) and a daily briefing. The settings offer a personal greeting, colours, orb shapes, festive looks and a
+controls, an energy chart (needs the Energy dashboard), messages sent to a phone (“Léa, tidy your room”) or said when
+the camera recognises someone (“leave a message for Léa”), who is home, and a daily briefing. For phones and presence, add
+each person under **Family** in the settings: anyone speaking to the assistant can then use them, so leave them empty if
+you do not want that. The settings offer a personal greeting, colours, orb shapes, festive looks and a
 night mode.
 
 | Ready-made announcements | |

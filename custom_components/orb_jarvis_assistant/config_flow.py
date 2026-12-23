@@ -24,6 +24,8 @@ from .const import (
     DOMAIN,
     NIGHT_FROM,
     NIGHT_UNTIL,
+    PERSON_ENTITY,
+    PERSON_PHONE,
 )
 
 
@@ -50,6 +52,12 @@ PEOPLE = sel.ObjectSelector(
                 "selector": {"entity": {"domain": "calendar", "multiple": True}}
             },
             "homework": {"selector": {"entity": {"domain": "sensor"}}},
+            PERSON_ENTITY: {"selector": {"entity": {"domain": "person"}}},
+            PERSON_PHONE: {
+                "selector": {
+                    "entity": {"domain": "notify", "integration": "mobile_app"}
+                }
+            },
         },
     )
 )

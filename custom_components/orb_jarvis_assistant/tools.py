@@ -2,11 +2,14 @@
 
 from collections import defaultdict
 from datetime import timedelta
+import logging
 from typing import Any, override
 
 import probatio as vol
 
+from homeassistant.const import STATE_HOME, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.llm import LLMContext, Tool, ToolAnnotations, ToolInput
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
@@ -14,12 +17,16 @@ from homeassistant.util.json import JsonObjectType
 from .const import DOMAIN
 from .store import OrbData, Timer, same_name
 
+_LOGGER = logging.getLogger(__name__)
+
 CHANGES = ToolAnnotations(destructive=False, open_world=False)
 READ_ONLY = ToolAnnotations(
     read_only=True, destructive=False, idempotent=True, open_world=False
 )
 MAX_TIMER = timedelta(hours=24)
 MAX_REMINDER = timedelta(days=366)
+# The Android app takes messages starting with these words for orders.
+PHONE_COMMANDS = ("command_", "clear_", "remove_", "delete_", "request_", "update_", "tts")
 
 
 def _describe(timer: Timer) -> dict[str, Any]:
@@ -195,7 +202,8 @@ class LeaveMessage(DataTool):
     title = "Leave a message"
     description = (
         "Keep a message for one person of the home. It is said when the camera"
-        " recognises this person, never before."
+        " recognises this person, never before. Only when the user asks to leave a"
+        " message or to say it when the person comes by, if a phone tool exists."
     )
 
     def __init__(self, data: OrbData, people: list[str], sender: str | None) -> None:
@@ -224,6 +232,104 @@ class LeaveMessage(DataTool):
         if not self.data.add_message(args["to"], self.sender, text):
             return {"success": False, "error": "Too many messages are waiting"}
         return {"success": True, "will_be_said_to": args["to"]}
+
+
+class SendToPhone(Tool):
+    """Send a notification to someone's phone."""
+
+    name = f"{DOMAIN}__send_to_phone"
+    title = "Send to phone"
+    description = (
+        "Send a notification now to the phone of one or several people of the home."
+        " Use it when the user asks to tell someone something, or speaks to that"
+        " person directly, like: Léa, tidy your room. Not for a question about a"
+        " person. Say who it was sent to, never that it was read."
+    )
+    annotations = CHANGES
+    integration = DOMAIN
+
+    def __init__(self, phones: dict[str, str], title: str, sender: str | None) -> None:
+        """Initialize with the notify entities, by first name."""
+        self.phones = phones
+        self.heading = f"{title} · {sender}" if sender else title
+        self.parameters = vol.Schema(
+            {
+                vol.Required("to", description="Everyone: give all the names"): vol.All(
+                    [vol.In(list(phones))], vol.Length(min=1)
+                ),
+                vol.Required(
+                    "message",
+                    description="The message as that person must read it, nothing added",
+                ): str,
+            }
+        )
+
+    @override
+    async def async_call(
+        self, hass: HomeAssistant, tool_input: ToolInput, llm_context: LLMContext
+    ) -> JsonObjectType:
+        """Send it to each phone, and tell which ones failed."""
+        args = self.parameters(tool_input.tool_args)
+        text = args["message"].strip()[:500]
+        if not text:
+            return {"success": False, "error": "The message is empty"}
+        if text.casefold().startswith(PHONE_COMMANDS):
+            text = f"“{text}”"
+        sent, failed = [], []
+        for name in dict.fromkeys(args["to"]):
+            state = hass.states.get(self.phones[name])
+            if state is None or state.state == STATE_UNAVAILABLE:
+                failed.append(name)
+                continue
+            try:
+                await hass.services.async_call(
+                    "notify",
+                    "send_message",
+                    {
+                        "entity_id": self.phones[name],
+                        "title": self.heading,
+                        "message": text,
+                    },
+                    blocking=True,
+                    context=llm_context.context,
+                )
+            except HomeAssistantError:
+                _LOGGER.warning("Message not sent to %s", name, exc_info=True)
+                failed.append(name)
+            else:
+                sent.append(name)
+        return {"success": bool(sent), "sent_to": sent, "not_sent_to": failed}
+
+
+class WhoIsHome(Tool):
+    """Tell who is home. The card shows a photo of each person."""
+
+    name = f"{DOMAIN}__who_is_home"
+    title = "Who is home"
+    description = (
+        "Tell who is home and who is away. Use it to know who is there, if someone is"
+        " home, or if one person is back. Answer with the first names."
+    )
+    annotations = READ_ONLY
+    integration = DOMAIN
+
+    def __init__(self, people: dict[str, str]) -> None:
+        """Initialize with the person entities, by first name."""
+        self.people = people
+
+    @override
+    async def async_call(
+        self, hass: HomeAssistant, tool_input: ToolInput, llm_context: LLMContext
+    ) -> JsonObjectType:
+        """Sort them."""
+        result: dict[str, Any] = {"at_home": [], "away": [], "position_unknown": []}
+        for name, entity_id in self.people.items():
+            state = hass.states.get(entity_id)
+            if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+                result["position_unknown"].append(name)
+            else:
+                result["at_home" if state.state == STATE_HOME else "away"].append(name)
+        return {**result, "people": self.people}
 
 
 class EnergyUsage(Tool):

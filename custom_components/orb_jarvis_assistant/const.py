@@ -13,6 +13,10 @@ CONF_GREET = "greet_people"
 CONF_PEOPLE = "people"
 CONF_SIDEBAR = "sidebar"
 
+# For each person of the settings.
+PERSON_ENTITY = "person"
+PERSON_PHONE = "phone"
+
 NIGHT_FROM = "night_from"
 NIGHT_UNTIL = "night_until"
 

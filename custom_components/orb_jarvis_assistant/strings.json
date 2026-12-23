@@ -63,14 +63,14 @@
         "sections": {
           "family": {
             "name": "Family",
-            "description": "Works with face recognition.",
+            "description": "Presence, messages and faces.",
             "data": {
               "greet_people": "Greet each person",
               "people": "People"
             },
             "data_description": {
               "greet_people": "The first time a face is recognised in the day, with their briefing. Uses the AI.",
-              "people": "The same first name as the face you taught."
+              "people": "The same first name as the face you taught. Presence: ask who is home. Phone: messages sent as notifications. Anyone speaking to the assistant can ask."
             }
           },
           "style": {
@@ -182,6 +182,12 @@
         },
         "homework": {
           "name": "Their homework (Pronote sensor “…_homework”)"
+        },
+        "person": {
+          "name": "Their presence (person)"
+        },
+        "phone": {
+          "name": "Their phone (companion app)"
         }
       }
     },

@@ -2,7 +2,7 @@
 // Option de la carte : look_to_wake: 3 (secondes ; absent = désactivé, la caméra reste éteinte).
 // look_devices: ["A39"] limite la fonction à certains appareils (bout du « user agent »).
 // Les images sont analysées dans l'appareil : elles ne sont ni enregistrées ni envoyées.
-const REGARD_VERSION = "1.4.0";
+const REGARD_VERSION = "1.5.0";
 const LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
@@ -11,16 +11,16 @@ const GRACE = 1200; // un clignement ou une image ratée ne remet pas le compteu
 const AWAY = 1200; // détourner le regard aussi longtemps réarme tout de suite
 // Si on continue à regarder, réarmement après ce temps de repos, de plus en plus long :
 // quelqu'un assis devant l'écran ne doit pas le réveiller sans arrêt.
-const REST = [3000, 10000, 30000, 60000];
+const REST = [2000, 6000, 15000, 30000];
 
 // Textes : français si Home Assistant est en français, anglais sinon.
 const tx = (fr, en) =>
   String(window.orbJarvisLang || document.documentElement.lang || navigator.language || "en").startsWith("fr") ? fr : en;
 
 // Visage assez proche et tourné vers l'écran : le nez reste au milieu des yeux.
-function facing(det, width, height) {
+function facing(det, width, height, min = 0.07) {
   const k = det.keypoints || [];
-  if (k.length < 4 || !det.boundingBox || det.boundingBox.width / width < 0.07) return false;
+  if (k.length < 4 || !det.boundingBox || det.boundingBox.width / width < min) return false;
   const [a, b, nose, mouth] = k.map((p) => ({ x: p.x * width, y: p.y * height }));
   const eyes = Math.hypot(a.x - b.x, a.y - b.y);
   if (eyes < det.boundingBox.width * 0.25) return false; // profil : les yeux se rapprochent
@@ -29,6 +29,18 @@ function facing(det, width, height) {
   if (Math.abs(nose.x - midX) / eyes > 0.35) return false; // tête tournée de côté
   const drop = (nose.y - midY) / Math.max(1, mouth.y - midY);
   return drop > 0.1 && drop < 0.95; // tête très baissée ou très levée
+}
+
+// Personne trop loin : on analyse le milieu de l'image, agrandi, et on remet le résultat à l'échelle.
+const ZOOMS = [null, { x: 0.2, y: 0.1, size: 0.6 }, { x: 0.3, y: 0.18, size: 0.4 }];
+function unzoom(det, zoom, width, height) {
+  const b = det.boundingBox;
+  const z = zoom.size;
+  return {
+    ...det,
+    boundingBox: { ...b, originX: b.originX + zoom.x * width, originY: b.originY + zoom.y * height },
+    keypoints: (det.keypoints || []).map((p) => ({ ...p, x: zoom.x + p.x * z, y: zoom.y + p.y * z })),
+  };
 }
 
 // Compteur de regard, séparé de la caméra pour pouvoir le tester.
@@ -80,7 +92,7 @@ function loadDetector(c) {
     return FaceDetector.createFromOptions(files, {
       baseOptions: { modelAssetPath: c.look_model || MODEL, delegate: "CPU" },
       runningMode: "VIDEO",
-      minDetectionConfidence: 0.5,
+      minDetectionConfidence: 0.4,
     });
   })().catch((e) => {
     detectorPromise = null; // réseau coupé : on pourra réessayer
@@ -94,6 +106,7 @@ class Regard {
     this.card = card;
     card._regard = this; // utilisé par orb-faces
     this.paused = false;
+    this.zoom = 0; // cran d'agrandissement en cours
     this.timer = new LookTimer(3);
     this.retryAt = 0;
   }
@@ -136,7 +149,7 @@ class Regard {
       this.video.playsInline = true;
       this.video.srcObject = stream;
       await this.video.play();
-      this.stats = { images: 0, visages: 0, face: 0, ms: 0 };
+      this.stats = { images: 0, visages: 0, face: 0, loin: 0, ms: 0 };
       this.loop = setInterval(() => this.look(), PERIOD);
       this.note(tx("👁 Caméra prête : regardez-moi", "👁 Camera ready: look at me"));
       this.log(`caméra prête ${this.video.videoWidth}x${this.video.videoHeight}`);
@@ -145,7 +158,7 @@ class Regard {
         const t = this.stats;
         const c2 = this.card;
         this.log(
-          `bilan 30 s : ${t.images} images, ${t.visages} avec visage, ${t.face} de face, ${Math.round(t.ms / (t.images || 1))} ms/image, ` +
+          `bilan 30 s : ${t.images} images, ${t.visages} avec visage, ${t.face} de face, ${t.loin} de loin, ${Math.round(t.ms / (t.images || 1))} ms/image, ` +
             `état ${c2._state}, veille ${!!c2._wakeArmed}`
         );
       }, 30000);
@@ -183,16 +196,22 @@ class Regard {
     let looking = false;
     try {
       const t0 = performance.now();
-      const res = this.detector.detectForVideo(v, t0);
-      const faces = res.detections.filter((d) => facing(d, v.videoWidth, v.videoHeight));
+      const W = v.videoWidth;
+      const H = v.videoHeight;
+      const zoom = ZOOMS[this.zoom];
+      let found = this.detector.detectForVideo(zoom ? this.crop(v, zoom, W, H) : v, t0).detections;
+      if (zoom) found = found.map((d) => unzoom(d, zoom, W, H));
+      const faces = found.filter((d) => facing(d, W, H, zoom ? 0.04 : 0.07));
       looking = faces.length > 0;
       // Le visage le plus proche, pour orb-faces.
       faces.sort((a, b) => b.boundingBox.width - a.boundingBox.width);
-      card.dispatchEvent(new CustomEvent("regard", { detail: { video: v, face: faces[0] || null, count: res.detections.length } }));
+      card.dispatchEvent(new CustomEvent("regard", { detail: { video: v, face: faces[0] || null, count: found.length } }));
       this.stats.images++;
       this.stats.ms += performance.now() - t0;
-      if (res.detections.length) this.stats.visages++;
+      if (found.length) this.stats.visages++;
       if (looking) this.stats.face++;
+      if (looking && zoom) this.stats.loin++;
+      else if (!looking) this.zoom = (this.zoom + 1) % ZOOMS.length; // rien vu : l'image suivante est analysée autrement
     } catch (e) {
       this.log(`échec (analyse) ${e.name} : ${e.message}`);
       this.retryAt = Date.now() + 60000;
@@ -203,6 +222,8 @@ class Regard {
     if (!free) {
       // Pendant un échange, continuer à regarder ne doit pas relancer une écoute à la fin.
       if (looking) this.timer.locked = true;
+      // Il a vraiment parlé avec JARVIS : le prochain regard doit marcher vite.
+      if (card._state === "speaking") this.timer.wakes = 0;
       this.timer.freeSince = null;
       this.timer.reset();
       this.timer.update(looking, Date.now());
@@ -212,6 +233,14 @@ class Regard {
     const p = this.timer.update(looking, Date.now());
     this.bar(p);
     if (p >= 1) this.wake();
+  }
+
+  crop(v, zoom, W, H) {
+    const c = (this.canvas ||= document.createElement("canvas"));
+    c.width = Math.round(W * zoom.size);
+    c.height = Math.round(H * zoom.size);
+    c.getContext("2d").drawImage(v, W * zoom.x, H * zoom.y, c.width, c.height, 0, 0, c.width, c.height);
+    return c;
   }
 
   async wake() {

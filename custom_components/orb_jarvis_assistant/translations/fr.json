@@ -63,14 +63,14 @@
         "sections": {
           "family": {
             "name": "Famille",
-            "description": "Fonctionne avec la reconnaissance des visages.",
+            "description": "Présence, messages et visages.",
             "data": {
               "greet_people": "Dire bonjour à chacun",
               "people": "Personnes"
             },
             "data_description": {
               "greet_people": "La première fois de la journée qu'un visage est reconnu, avec son point du jour. Utilise l'IA.",
-              "people": "Le même prénom que le visage appris."
+              "people": "Le même prénom que le visage appris. Présence : pour demander qui est à la maison. Téléphone : pour recevoir les messages en notification. Toute personne qui parle à l'assistant peut le demander."
             }
           },
           "style": {
@@ -182,6 +182,12 @@
         },
         "homework": {
           "name": "Ses devoirs (capteur Pronote « …_homework »)"
+        },
+        "person": {
+          "name": "Sa présence (personne)"
+        },
+        "phone": {
+          "name": "Son téléphone (application compagnon)"
         }
       }
     },

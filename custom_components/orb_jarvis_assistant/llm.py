@@ -32,6 +32,8 @@ from .const import (
     DOMAIN,
     ENTITY_PERSON,
     FACES_KEY,
+    PERSON_ENTITY,
+    PERSON_PHONE,
 )
 from .store import same_name
 from .tools import (
@@ -39,8 +41,10 @@ from .tools import (
     EnergyUsage,
     LeaveMessage,
     ListTimers,
+    SendToPhone,
     SetReminder,
     StartTimer,
+    WhoIsHome,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -225,14 +229,31 @@ class Briefing(Tool):
                 },
             )
             events = [event for one in data.values() for event in one["events"]]
-            result["appointments_today"] = [
+            appointments = [
                 {
                     "title": event.get("summary"),
                     "start": _clock(event["start"]) or "all day",
                     "end": _clock(event["end"]),
+                    "over": _over(event["end"]),
                 }
                 for event in sorted(events, key=lambda item: item["start"])
             ][:20]
+            off = [
+                state.name if state else calendar
+                for calendar in calendars
+                if (state := hass.states.get(calendar)) is None
+                or state.state == "unavailable"
+            ]
+            # An empty list is easily skipped by the AI: say it in words.
+            result["appointments_today"] = appointments or (
+                "Unknown" if off else "Tell the user there are no appointments today"
+            )
+            if off:
+                result["unavailable_calendars"] = off
+                result["calendar_warning"] = (
+                    "Tell the user these calendars are not responding, so"
+                    " appointments may be missing"
+                )
         if who.get("homework"):
             result["school"] = _school(hass, who["homework"])
         if alarm := self._one(hass, "alarm_entity", "alarm_control_panel"):
@@ -318,6 +339,13 @@ def _clock(value: str) -> str | None:
     return dt_util.as_local(moment).strftime("%H:%M")
 
 
+def _over(value: str) -> bool:
+    """Return True for a timed event that has ended."""
+    if "T" not in value or (moment := dt_util.parse_datetime(value)) is None:
+        return False
+    return dt_util.as_utc(moment) < dt_util.utcnow()
+
+
 def _number(state: State) -> float | None:
     try:
         return float(state.state)
@@ -370,6 +398,17 @@ def async_get_tools(
         hass, [one["name"].strip() for one in entry.options.get(CONF_PEOPLE) or []]
     ):
         tools.append(LeaveMessage(entry.runtime_data, people, person))
+    named = {
+        one["name"].strip(): one for one in entry.options.get(CONF_PEOPLE) or []
+    }
+    if phones := {
+        name: one[PERSON_PHONE] for name, one in named.items() if one.get(PERSON_PHONE)
+    }:
+        tools.append(SendToPhone(phones, entry.options[CONF_NAME], person))
+    if present := {
+        name: one[PERSON_ENTITY] for name, one in named.items() if one.get(PERSON_ENTITY)
+    }:
+        tools.append(WhoIsHome(present))
     if "energy" in hass.config.components:
         tools.append(EnergyUsage())
     cameras = {
