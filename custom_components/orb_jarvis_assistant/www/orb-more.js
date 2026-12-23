@@ -1,6 +1,6 @@
 // Complément de orb-jarvis-card : minuteurs, liste de courses, musique, énergie, messages de la
 // famille, bonjour personnalisé, thèmes, ambiances, mode nuit et page de diagnostic 🩺.
-const MORE_VERSION = "1.1.1";
+const MORE_VERSION = "1.1.2";
 const DOMAIN = "orb_jarvis_assistant";
 
 const tx = (fr, en) =>
@@ -160,9 +160,10 @@ class More {
   config() {
     const c = this.card._config;
     const season = this.season(c.season);
-    const colors = THEMES[season] || THEMES[c.theme] || [];
+    // Une couleur choisie passe avant celles de la fête (la neige ou les chauves-souris restent).
+    const colors = THEMES[c.theme] || (!c.color && THEMES[season]) || [];
     VARS.forEach((v, i) => {
-      const color = i || season ? colors[i] : c.color || colors[i];
+      const color = (!i && c.color) || colors[i];
       if (color) this.card._wrap.style.setProperty(v, color);
       else this.card._wrap.style.removeProperty(v);
     });
