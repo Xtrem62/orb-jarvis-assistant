@@ -54,6 +54,11 @@ Le bouton ⚙ de l'intégration permet de tout changer. Vous pouvez aussi poser 
 En plein écran, touchez 🩺 (visible pour les administrateurs) : le diagnostic teste l'adresse, le micro, la voix,
 l'IA, le mot de réveil et la caméra, et dit quoi corriger.
 
+### 6. Une tablette rien que pour lui
+
+La tablette s'allume et Jarvis s'affiche tout seul, sans menu ni autre tableau de bord, avec seulement l'application Home
+Assistant : **[suivre le guide tablette](docs/tablette.md)**.
+
 ## Ce qu'il sait faire
 
 | | Dites par exemple |
@@ -144,6 +149,8 @@ An orb that listens, answers out loud, controls your home and shows cards. Test 
 
 The microphone needs `https` or the companion app. Optional: wake word (openWakeWord), wake by looking, face
 recognition (👤 button). In full screen, administrators can tap 🩺 to check the microphone, voice, AI and camera.
+
+**Wall tablet:** [open Jarvis by itself at start-up, with no menu and no other dashboard](docs/tablette.md#a-tablet-just-for-jarvis).
 
 It can also do timers (“10 minutes for the pasta”) and reminders, your shopping list (expose a to-do list), music
 controls, an energy chart (needs the Energy dashboard), messages said when the camera recognises someone (“tell Léa to
