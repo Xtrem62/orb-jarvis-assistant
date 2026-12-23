@@ -1,0 +1,63 @@
+blueprint:
+  name: "Orb Jarvis · Emploi du temps (Pronote)"
+  description: >-
+    Donne à l'IA l'emploi du temps, pour l'intégration Pronote.
+    Nommez le script « Emploi du temps Prénom » pour que son identifiant soit script.emploi_du_temps_prenom, puis exposez-le à Assist.
+  domain: script
+  author: Xtrem62
+  source_url: https://github.com/Xtrem62/orb-jarvis-assistant/blob/main/blueprints/script/orb_jarvis_assistant/pronote_emploi_du_temps.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    sensor:
+      name: "Capteur Pronote « …_today_s_timetable »"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    child:
+      name: Prénom de l'élève
+      selector:
+        text:
+    tomorrow:
+      name: "Capteur Pronote « …_tomorrow_s_timetable »"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    next_day:
+      name: "Capteur Pronote « …_next_day_s_timetable »"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+
+mode: parallel
+max: 5
+icon: mdi:timetable
+fields:
+  jour:
+    name: Jour
+    description: aujourdhui, demain, ou prochain (prochain jour de cours)
+    default: demain
+    selector:
+      select:
+        options: [aujourdhui, demain, prochain]
+
+sequence:
+  - variables:
+      today: !input sensor
+      tomorrow: !input tomorrow
+      next_day: !input next_day
+      child: !input child
+      source: "{{ {'aujourdhui': today, 'prochain': next_day}.get(jour | default('demain'), tomorrow) }}"
+      result: >-
+        {% set ns = namespace(c=[]) %}
+        {% for l in state_attr(source, 'lessons') or [] %}
+          {% set ns.c = ns.c + [{'debut': l.start_time, 'fin': l.end_time, 'matiere': l.lesson, 'salle': l.classroom, 'professeur': l.teacher_name, 'annule': l.canceled, 'info': l.status}] %}
+        {% endfor %}
+        {% set d = state_attr(source, 'day_start_at') %}
+        {{ {'eleve': child, 'jour': (d | string)[:10] if d else 'pas de cours', 'debut': (d | string)[11:16] if d else none,
+            'fin': (state_attr(source, 'day_end_at') | string)[11:16] if d else none, 'cours': ns.c} }}
+  - stop: Emploi du temps envoyé
+    response_variable: result

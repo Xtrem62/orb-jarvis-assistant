@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 import json
+import logging
 from typing import Any, override
 
 import voluptuous as vol
@@ -12,6 +13,7 @@ from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_CLASS, CONF_NAME
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.llm import (
     LLM_API_ASSIST,
@@ -23,7 +25,9 @@ from homeassistant.helpers.llm import (
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
-from .const import CONF_AGENT_PROMPT, DOMAIN, ENTITY_PERSON
+from .const import CONF_ADVANCED, CONF_AGENT_PROMPT, DOMAIN, ENTITY_PERSON
+
+_LOGGER = logging.getLogger(__name__)
 
 READ_ONLY = ToolAnnotations(
     read_only=True, destructive=False, idempotent=True, open_world=False
@@ -103,6 +107,131 @@ class LowBatteries(Tool):
         return {"batteries": sorted(low, key=lambda item: item["percent"])}
 
 
+class Briefing(Tool):
+    """Summarise the day."""
+
+    name = f"{DOMAIN}__daily_briefing"
+    title = "Daily briefing"
+    description = (
+        "Everything useful about today: date, weather now and today, appointments,"
+        " alarm, open doors and windows. Use it when the user says good morning, or"
+        " asks for the briefing, a summary of the day or today's appointments."
+    )
+    annotations = READ_ONLY
+    integration = DOMAIN
+
+    def __init__(self, options: dict[str, Any], assistant: str) -> None:
+        """Initialize."""
+        self.options = {**options, **(options.get(CONF_ADVANCED) or {})}
+        self.assistant = assistant
+
+    def _exposed(self, hass: HomeAssistant, domain: str) -> list[str]:
+        return [
+            state.entity_id
+            for state in hass.states.async_all(domain)
+            if async_should_expose(hass, self.assistant, state.entity_id)
+        ]
+
+    def _one(self, hass: HomeAssistant, key: str, domain: str) -> State | None:
+        """Return the entity chosen in the settings, or the first one exposed."""
+        entity_id = self.options.get(key) or next(
+            iter(self._exposed(hass, domain)), None
+        )
+        return hass.states.get(entity_id) if entity_id else None
+
+    @override
+    async def async_call(
+        self, hass: HomeAssistant, tool_input: ToolInput, llm_context: LLMContext
+    ) -> JsonObjectType:
+        """Collect the information; a part that fails is left out."""
+        now = dt_util.now()
+        result: dict[str, Any] = {
+            "date": now.strftime("%A %d %B %Y"),
+            "time": now.strftime("%H:%M"),
+        }
+        if weather := self._one(hass, "weather_entity", "weather"):
+            result["weather_now"] = {
+                "sky": weather.state,
+                "temperature": weather.attributes.get("temperature"),
+            }
+            data = await self._ask(
+                hass, llm_context, "weather", "get_forecasts",
+                {"entity_id": weather.entity_id, "type": "daily"},
+            )
+            if forecast := data.get(weather.entity_id, {}).get("forecast"):
+                result["weather_today"] = {
+                    key: forecast[0].get(key)
+                    for key in (
+                        "condition",
+                        "temperature",
+                        "templow",
+                        "precipitation",
+                        "precipitation_probability",
+                    )
+                    if forecast[0].get(key) is not None
+                }
+        calendars = self.options.get("calendars") or self._exposed(hass, "calendar")
+        if calendars:
+            start = dt_util.start_of_local_day()
+            data = await self._ask(
+                hass, llm_context, "calendar", "get_events",
+                {
+                    "entity_id": calendars,
+                    "start_date_time": start.isoformat(),
+                    "end_date_time": (start + timedelta(days=1)).isoformat(),
+                },
+            )
+            events = [event for one in data.values() for event in one["events"]]
+            result["appointments_today"] = [
+                {
+                    "title": event.get("summary"),
+                    "start": _clock(event["start"]) or "all day",
+                    "end": _clock(event["end"]),
+                }
+                for event in sorted(events, key=lambda item: item["start"])
+            ][:20]
+        if alarm := self._one(hass, "alarm_entity", "alarm_control_panel"):
+            result["alarm"] = alarm.state
+        result["open_doors_and_windows"] = [
+            state.name
+            for state in map(hass.states.get, self._exposed(hass, "binary_sensor"))
+            if state is not None
+            and state.state == "on"
+            and state.attributes.get(ATTR_DEVICE_CLASS)
+            in ("door", "garage_door", "opening", "window")
+        ]
+        return result
+
+    async def _ask(
+        self,
+        hass: HomeAssistant,
+        llm_context: LLMContext,
+        domain: str,
+        service: str,
+        data: dict[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            answer = await hass.services.async_call(
+                domain,
+                service,
+                data,
+                blocking=True,
+                context=llm_context.context,
+                return_response=True,
+            )
+        except (HomeAssistantError, vol.Invalid):
+            _LOGGER.warning("%s.%s failed", domain, service, exc_info=True)
+            return {}
+        return dict(answer or {})
+
+
+def _clock(value: str) -> str | None:
+    """Return the local time, or None for a whole day."""
+    if "T" not in value or (moment := dt_util.parse_datetime(value)) is None:
+        return None
+    return dt_util.as_local(moment).strftime("%H:%M")
+
+
 def _number(state: State) -> float | None:
     try:
         return float(state.state)
@@ -142,7 +271,10 @@ def async_get_tools(
     if entry is None:
         return None
 
-    tools: list[Tool] = [LowBatteries()]
+    tools: list[Tool] = [
+        Briefing(dict(entry.options), llm_context.assistant),
+        LowBatteries(),
+    ]
     cameras = {
         state.entity_id: state.name
         for state in hass.states.async_all("camera")

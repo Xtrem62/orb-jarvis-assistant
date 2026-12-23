@@ -1,0 +1,57 @@
+blueprint:
+  name: "Orb Jarvis · Sonnette / Doorbell"
+  description: >-
+    Dit qu'on sonne à la porte. La caméra, elle, s'affiche déjà toute seule sur la carte.
+    Says someone is at the door. The card already shows the camera by itself.
+  domain: automation
+  author: Xtrem62
+  source_url: https://github.com/Xtrem62/orb-jarvis-assistant/blob/main/blueprints/automation/orb_jarvis_assistant/doorbell.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    doorbell:
+      name: Sonnette / Doorbell
+      selector:
+        entity:
+          filter:
+            - domain: event
+              device_class: doorbell
+            - domain: event
+    message:
+      name: Message
+      default: On sonne à la porte.
+      selector:
+        text:
+    quiet_from:
+      name: Silence à partir de / Quiet from
+      default: "22:30:00"
+      selector:
+        time:
+    quiet_until:
+      name: Silence jusqu'à / Quiet until
+      default: "07:00:00"
+      selector:
+        time:
+
+mode: single
+max_exceeded: silent
+
+variables:
+  message: !input message
+
+triggers:
+  - trigger: state
+    entity_id: !input doorbell
+    not_from: [unavailable, unknown]
+    not_to: [unavailable, unknown]
+
+conditions:
+  - condition: time
+    after: !input quiet_until
+    before: !input quiet_from
+
+actions:
+  - action: orb_jarvis_assistant.announce
+    data:
+      message: "{{ message[:240] }}"
+  - delay: 10

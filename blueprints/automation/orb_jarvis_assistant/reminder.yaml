@@ -1,0 +1,54 @@
+blueprint:
+  name: "Orb Jarvis · Rappel / Reminder"
+  description: >-
+    Dit un rappel à une heure donnée, certains jours : poubelles, médicaments…
+    Says a reminder at a given time on some days: bins, medication…
+  domain: automation
+  author: Xtrem62
+  source_url: https://github.com/Xtrem62/orb-jarvis-assistant/blob/main/blueprints/automation/orb_jarvis_assistant/reminder.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    message:
+      name: Message
+      default: N'oubliez pas de sortir les poubelles ce soir.
+      selector:
+        text:
+          multiline: true
+    time:
+      name: Heure / Time
+      default: "19:30:00"
+      selector:
+        time:
+    days:
+      name: Jours / Days
+      default: [sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - { value: mon, label: Lundi / Monday }
+            - { value: tue, label: Mardi / Tuesday }
+            - { value: wed, label: Mercredi / Wednesday }
+            - { value: thu, label: Jeudi / Thursday }
+            - { value: fri, label: Vendredi / Friday }
+            - { value: sat, label: Samedi / Saturday }
+            - { value: sun, label: Dimanche / Sunday }
+
+mode: single
+
+variables:
+  message: !input message
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  - condition: time
+    weekday: !input days
+
+actions:
+  - action: orb_jarvis_assistant.announce
+    data:
+      message: "{{ message[:240] }}"

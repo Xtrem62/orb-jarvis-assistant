@@ -1,0 +1,72 @@
+blueprint:
+  name: "Orb Jarvis · Piles faibles / Low batteries"
+  description: >-
+    Une fois par jour, dit quelles piles sont presque vides. Rien si tout va bien.
+    Once a day, says which batteries are almost empty. Silent if all is well.
+  domain: automation
+  author: Xtrem62
+  source_url: https://github.com/Xtrem62/orb-jarvis-assistant/blob/main/blueprints/automation/orb_jarvis_assistant/low_batteries.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    time:
+      name: Heure / Time
+      default: "18:15:00"
+      selector:
+        time:
+    threshold:
+      name: En dessous de / Below
+      default: 5
+      selector:
+        number: { min: 1, max: 50, unit_of_measurement: "%" }
+    ignored:
+      name: Capteurs à ignorer / Sensors to ignore
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: sensor
+              device_class: battery
+    language:
+      name: Langue de l'annonce / Announcement language
+      selector:
+        select:
+          options:
+            - { value: fr, label: Français }
+            - { value: en, label: English }
+
+mode: single
+
+variables:
+  language: !input language
+  threshold: !input threshold
+  ignored: !input ignored
+
+triggers:
+  - trigger: time
+    at: !input time
+
+actions:
+  - variables:
+      names: >-
+        {% set ns = namespace(l=[]) %}
+        {% for s in states.sensor
+           if s.attributes.get('device_class') == 'battery'
+           and s.entity_id not in ignored
+           and is_number(s.state) and s.state | float <= threshold | float %}
+          {% set ns.l = ns.l + [s.name | trim] %}
+        {% endfor %}
+        {{ ns.l }}
+  - condition: template
+    value_template: "{{ names | count > 0 }}"
+  - variables:
+      message: >-
+        {% set list = names[:3] | join(', ') ~ ('…' if names | count > 3 else '') %}
+        {{ 'Pile presque vide : ' ~ list ~ '. Pensez à la changer.' if language == 'fr' and names | count == 1
+           else names | count ~ ' piles presque vides : ' ~ list ~ '. Pensez à les changer.' if language == 'fr'
+           else 'Battery almost empty: ' ~ list ~ '.' if names | count == 1
+           else names | count ~ ' batteries almost empty: ' ~ list ~ '.' }}
+  - action: orb_jarvis_assistant.announce
+    data:
+      message: "{{ message[:240] }}"

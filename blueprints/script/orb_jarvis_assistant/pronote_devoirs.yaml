@@ -1,0 +1,39 @@
+blueprint:
+  name: "Orb Jarvis · Devoirs (Pronote)"
+  description: >-
+    Donne à l'IA les devoirs, pour l'intégration Pronote.
+    Nommez le script « Devoirs Prénom » pour que son identifiant soit script.devoirs_prenom, puis exposez-le à Assist.
+  domain: script
+  author: Xtrem62
+  source_url: https://github.com/Xtrem62/orb-jarvis-assistant/blob/main/blueprints/script/orb_jarvis_assistant/pronote_devoirs.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    sensor:
+      name: "Capteur Pronote « …_homework »"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    child:
+      name: Prénom de l'élève
+      selector:
+        text:
+
+mode: parallel
+max: 5
+icon: mdi:book-open-variant
+
+sequence:
+  - variables:
+      source: !input sensor
+      child: !input child
+      result: >-
+        {% set today = now().date() | string %}
+        {% set ns = namespace(l=[]) %}
+        {% for h in state_attr(source, 'homework') or [] if h.date | string >= today %}
+          {% set ns.l = ns.l + [{'date': h.date | string, 'matiere': h.subject, 'travail': h.description, 'fait': h.done}] %}
+        {% endfor %}
+        {{ {'eleve': child, 'aujourd_hui': today, 'a_faire': ns.l | rejectattr('fait') | list | count, 'devoirs': ns.l} }}
+  - stop: Devoirs envoyés
+    response_variable: result

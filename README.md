@@ -8,26 +8,60 @@ maison et montre des cartes (météo, appareils, capteurs, caméras, piles, alar
 
 > Version de test. Demande Home Assistant 2026.12 ou plus récent.
 
-## Installer
+## Installation
 
-1. HACS → ⋮ → **Dépôts personnalisés** : `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Intégration**.
-2. Téléchargez **Orb Jarvis Assistant**, puis redémarrez Home Assistant.
-3. **Paramètres → Appareils et services → Ajouter une intégration → Orb Jarvis Assistant**.
-4. Rechargez la page : l'assistant est dans la barre latérale.
+### 1. Préparer l'assistant vocal
 
-Tout se change ensuite avec le bouton ⚙ de l'intégration. Une carte à poser sur vos tableaux de bord est
-aussi installée (**Orb Jarvis Assistant** dans la liste des cartes), avec sa propre page de réglages.
+L'orbe est le visage et la voix ; c'est l'assistant vocal de Home Assistant qui comprend et agit.
 
-## Avant de lui parler
+1. Ajoutez une IA dans **Paramètres → Appareils et services** (OpenAI, Google, Ollama…) avec **votre** compte.
+   Dans ses réglages, activez **Contrôler Home Assistant : Assist**.
+2. Dans **Paramètres → Assistants vocaux**, créez un assistant : choisissez cette IA comme agent, une
+   reconnaissance vocale et une voix.
+3. Dans l'onglet **Exposer**, choisissez les appareils, capteurs, caméras et agendas qu'il peut utiliser.
 
-- **Un assistant vocal** (Paramètres → Assistants vocaux) avec une reconnaissance vocale, un agent et une voix.
-  Pour des réponses intelligentes, l'agent est une IA (OpenAI, Google, Ollama…) avec **votre** compte, et
-  « Contrôler Home Assistant : Assist » activé. L'intégration lui donne seule ses consignes et ses outils.
-- **Les appareils à piloter** doivent être exposés aux assistants vocaux, les caméras aussi.
-- **Le micro et la caméra** demandent une adresse en `https` ou l'application Home Assistant.
-- **Réveil par mot** : installez openWakeWord et choisissez le mot dans l'assistant vocal.
+### 2. Installer Orb Jarvis Assistant
 
-## Le faire parler
+**Avec HACS (conseillé).** [![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xtrem62&repository=orb-jarvis-assistant&category=integration)
+
+1. Cliquez sur le bouton, ou dans HACS : **⋮ → Dépôts personnalisés**, collez `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Intégration**.
+2. **Télécharger**, puis redémarrez Home Assistant.
+
+**Sans HACS.** Copiez le dossier `custom_components/orb_jarvis_assistant` dans le dossier
+`config/custom_components` de Home Assistant, puis redémarrez.
+
+### 3. L'ajouter
+
+[![Ajouter](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=orb_jarvis_assistant)
+
+1. Cliquez sur le bouton, ou **Paramètres → Appareils et services → Ajouter une intégration → Orb Jarvis Assistant**.
+2. Donnez-lui un nom, choisissez l'assistant vocal et, si vous voulez, la météo, l'alarme et une enceinte.
+3. Rechargez la page : il est dans la barre latérale.
+4. Touchez l'orbe et autorisez le micro, puis demandez « Quel temps fait-il ? ».
+
+Le bouton ⚙ de l'intégration permet de tout changer. Vous pouvez aussi poser la carte
+**Orb Jarvis Assistant** sur vos tableaux de bord : elle a sa propre page de réglages.
+
+### 4. En plus, si vous voulez
+
+- **Le réveiller par un mot** : installez l'application openWakeWord, choisissez le mot dans l'assistant vocal,
+  puis cochez « Réveil par mot ».
+- **Le réveiller en le regardant** : dans les réglages, mettez `3` secondes à « Réveil par le regard ».
+- **Reconnaître les visages** : avec le réveil par le regard, touchez 👤 et apprenez un visage avec la caméra ou une photo.
+
+## Annonces prêtes à l'emploi
+
+Il peut parler sans qu'on lui demande. Cliquez pour importer un modèle, puis remplissez ses champs :
+
+| Annonce | |
+|---|---|
+| Porte ou fenêtre restée ouverte | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Fopenings_left_open.yaml) |
+| Piles faibles, une fois par jour | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Flow_batteries.yaml) |
+| Rappel (poubelles…) à une heure donnée | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Freminder.yaml) |
+| On sonne à la porte | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Fdoorbell.yaml) |
+| L'alarme s'est déclenchée, puis vos actions | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Falarm_triggered.yaml) |
+
+Pour vos propres automatisations :
 
 ```yaml
 action: orb_jarvis_assistant.announce
@@ -37,37 +71,67 @@ data:
 
 `switch.orb_jarvis_assistant_speaking` est allumé pendant qu'il parle.
 
+**Le briefing du jour est déjà inclus** : dites « Donne-moi le briefing » (météo, rendez-vous, alarme, portes et fenêtres).
+
+## École (Pronote)
+
+Avec l'intégration Pronote, ces scripts permettent de demander « Léa a des devoirs ? ». Créez-en un par élève,
+avec exactement ce nom (le prénom sans accent), puis **exposez-le** à l'assistant vocal :
+
+| | Identifiant | |
+|---|---|---|
+| Devoirs | `script.devoirs_prenom` | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fscript%2Forb_jarvis_assistant%2Fpronote_devoirs.yaml) |
+| Notes | `script.notes_prenom` | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fscript%2Forb_jarvis_assistant%2Fpronote_notes.yaml) |
+| Emploi du temps | `script.emploi_du_temps_prenom` | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fscript%2Forb_jarvis_assistant%2Fpronote_emploi_du_temps.yaml) |
+
+## Ça ne marche pas ?
+
+| Problème | À vérifier |
+|---|---|
+| Le micro ne marche pas | Il faut une adresse en `https` ou l'application Home Assistant, et l'autorisation du micro |
+| Il répond mais n'agit pas | « Contrôler Home Assistant : Assist » dans l'IA, et l'appareil exposé |
+| Pas de son | Touchez l'orbe une fois : le navigateur attend un premier toucher |
+| Il n'est pas dans la barre latérale | Rechargez la page en vidant le cache, ou fermez et rouvrez l'application |
+| Une annonce n'est pas dite | La page doit être ouverte et visible sur un appareil |
+
 ## Vie privée
 
 - Regard et visages sont analysés dans l'appareil. Aucune photo n'est gardée ni envoyée : seule une empreinte en
   chiffres est enregistrée dans votre Home Assistant. Demandez l'accord des personnes concernées.
 - Les outils d'analyse d'image sont téléchargés depuis jsDelivr et Google, seulement si le regard est activé.
-- Ce que vous dites est envoyé aux services choisis dans votre assistant vocal.
+- Ce que vous dites, et ce que l'IA lit pour répondre (rendez-vous, capteurs, prénom reconnu…), est envoyé aux
+  services choisis dans votre assistant vocal.
 - Reconnaître un visage n'est **pas** une sécurité : n'ouvrez rien et ne désarmez rien avec.
-
-## Langues
-
-Français et anglais, selon la langue de votre profil Home Assistant. Les cartes école (Pronote) sont prévues
-pour la France.
 
 ## English
 
 ![The orb with the time, the state of the home and the weather card](docs/orb-en.jpg)
 
-An orb that listens, answers out loud, controls your home and shows cards (weather, devices, sensors, cameras,
-batteries, alarm). Test version, needs Home Assistant 2026.12 or newer.
+An orb that listens, answers out loud, controls your home and shows cards. Test version, needs Home Assistant
+2026.12 or newer. The screen follows the language of your profile (English or French).
 
-1. HACS → ⋮ → **Custom repositories**: `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Integration**.
-2. Download **Orb Jarvis Assistant** and restart Home Assistant.
-3. **Settings → Devices & services → Add integration → Orb Jarvis Assistant**, then reload the page.
+1. **Prepare the voice assistant.** Add an AI (OpenAI, Google, Ollama…) with your own account and turn on
+   **Control Home Assistant: Assist**. In **Settings → Voice assistants**, create an assistant with this agent, a
+   speech-to-text and a voice, and expose your devices, cameras and calendars.
+2. **Install.** [![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xtrem62&repository=orb-jarvis-assistant&category=integration) Or in HACS: **⋮ → Custom repositories**, `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Integration**. Download, then restart.
+   Without HACS, copy `custom_components/orb_jarvis_assistant` into `config/custom_components` and restart.
+3. **Add it.** [![Ajouter](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=orb_jarvis_assistant) Reload the page: it is in the sidebar. Tap the orb and allow the microphone.
 
-You need a voice assistant (speech-to-text, an agent, a voice), devices exposed to it, and `https` or the
-companion app for the microphone. For smart answers, the agent is an AI (OpenAI, Google, Ollama…) with **your own**
-account and “Control Home Assistant: Assist” turned on: the integration gives it its instructions and tools.
-The screen follows the language of your Home Assistant profile (English or French).
+The microphone needs `https` or the companion app. Optional: wake word (openWakeWord), wake by looking, face
+recognition (👤 button). The daily briefing is built in: ask for “my briefing”.
 
-To make it speak: action `orb_jarvis_assistant.announce` with a `message`.
+| Ready-made announcements | |
+|---|---|
+| Door or window left open | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Fopenings_left_open.yaml) |
+| Low batteries, once a day | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Flow_batteries.yaml) |
+| Reminder (bins…) at a given time | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Freminder.yaml) |
+| Someone is at the door | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Fdoorbell.yaml) |
+| Alarm triggered, then your own actions | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXtrem62%2Forb-jarvis-assistant%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Forb_jarvis_assistant%2Falarm_triggered.yaml) |
 
-Face recognition runs on the device, keeps no photo and is not a security feature.
+Change the message field to English after importing. For your own automations, use the action
+`orb_jarvis_assistant.announce` with a `message`.
+
+Images are analysed on the device and no photo is kept. What you say, and what the AI reads to answer, goes to the
+services chosen in your voice assistant. Face recognition is not a security feature.
 
 This project is not affiliated with Marvel, Disney or Home Assistant. MIT licence.

@@ -1,0 +1,55 @@
+blueprint:
+  name: "Orb Jarvis · Notes (Pronote)"
+  description: >-
+    Donne à l'IA les notes et les moyennes, pour l'intégration Pronote.
+    Nommez le script « Notes Prénom » pour que son identifiant soit script.notes_prenom, puis exposez-le à Assist.
+  domain: script
+  author: Xtrem62
+  source_url: https://github.com/Xtrem62/orb-jarvis-assistant/blob/main/blueprints/script/orb_jarvis_assistant/pronote_notes.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    sensor:
+      name: "Capteur Pronote « …_grades »"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    child:
+      name: Prénom de l'élève
+      selector:
+        text:
+    averages:
+      name: "Capteur Pronote « …_averages »"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    overall:
+      name: "Capteur Pronote « …_overall_average »"
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+
+mode: parallel
+max: 5
+icon: mdi:school
+
+sequence:
+  - variables:
+      source: !input sensor
+      averages: !input averages
+      overall: !input overall
+      child: !input child
+      result: >-
+        {% set ns = namespace(n=[], m=[]) %}
+        {% for g in (state_attr(source, 'grades') or [])[:15] %}
+          {% set ns.n = ns.n + [{'date': g.date | string, 'matiere': g.subject, 'sujet': g.comment, 'note': g.grade_out_of, 'moyenne_classe': g.class_average, 'coefficient': g.coefficient}] %}
+        {% endfor %}
+        {% for a in state_attr(averages, 'averages') or [] %}
+          {% set ns.m = ns.m + [{'matiere': a.subject, 'moyenne': a.average, 'moyenne_classe': a['class'], 'sur': a.out_of}] %}
+        {% endfor %}
+        {{ {'eleve': child, 'moyenne_generale': states(overall), 'moyennes_par_matiere': ns.m, 'dernieres_notes': ns.n} }}
+  - stop: Notes envoyées
+    response_variable: result
