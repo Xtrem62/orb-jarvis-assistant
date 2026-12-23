@@ -2726,7 +2726,7 @@ class AvatarAssistantCard extends HTMLElement {
             // Détecteur absent (redémarrage, mise à jour…) : on réessaie de plus en plus
             // espacé (10 s, 20 s, 40 s, puis chaque minute) au lieu d'abandonner.
             this._wakeRetry = Math.min(60000, (this._wakeRetry || 5000) * 2);
-            this._showError(`Mot d'activation indisponible : ${d.message || d.code}`);
+            this._showError(`${tx("Mot d'activation indisponible :", "Wake word unavailable:")} ${d.message || d.code}`);
             clearTimeout(this._errTimer);
             this._errTimer = setTimeout(() => {
               if (this._state !== "error") return;
