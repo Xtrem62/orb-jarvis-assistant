@@ -13,6 +13,10 @@ const MAX_DIST = 0.5; // au-delà : inconnu
 const MARGIN = 0.07; // écart minimal avec la deuxième personne la plus proche (frères et sœurs)
 const SAMPLES = 9;
 
+// Textes : français si Home Assistant est en français, anglais sinon.
+const tx = (fr, en) =>
+  String(window.orbJarvisLang || document.documentElement.lang || navigator.language || "en").startsWith("fr") ? fr : en;
+
 let libPromise = null;
 function loadLib(c) {
   libPromise ||= (async () => {
@@ -88,7 +92,7 @@ class Visages {
       if (Object.keys(this.mine || {}).length) await this.ws({ type: "frontend/set_user_data", key: STORE, value: {} });
     } catch (e) {
       if (e.code !== "unauthorized") throw e;
-      if (Object.keys(this.shared).some((n) => !people[n])) throw new Error("seul un compte administrateur peut effacer cette personne");
+      if (Object.keys(this.shared).some((n) => !people[n])) throw new Error(tx("seul un compte administrateur peut effacer cette personne", "only an administrator account can delete this person"));
       const own = Object.fromEntries(Object.entries(people).filter(([n, l]) => l !== this.shared[n]));
       await this.ws({ type: "frontend/set_user_data", key: STORE, value: own });
     }
@@ -172,7 +176,7 @@ class Visages {
           this.who = last;
           this.log(`personne reconnue en ${Math.round(performance.now() - t)} ms`);
           if (this.greeted !== last || now - this.greetedAt > 60000) {
-            this.card._regard?.note(`👋 Bonjour ${last}`);
+            this.card._regard?.note(`👋 ${tx("Bonjour", "Hello")} ${last}`);
             this.greeted = last;
             this.greetedAt = now;
           }
@@ -208,7 +212,7 @@ class Visages {
     const b = document.createElement("button");
     b.textContent = "👤";
     b.className = "visages-btn";
-    b.setAttribute("aria-label", "Apprendre un visage");
+    b.setAttribute("aria-label", tx("Apprendre un visage", "Teach a face"));
     b.style.cssText =
       `position:${this.card.hasAttribute("fullscreen") ? "fixed" : "absolute"};` +
       "top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff14;font-size:20px;opacity:.6;z-index:10;cursor:pointer";
@@ -237,20 +241,20 @@ class Visages {
       .visages .who{display:flex;gap:12px;align-items:center;background:#1b2230;border-radius:12px;padding:6px 6px 6px 16px}
       .visages small{opacity:.7;max-width:460px;text-align:center}
     </style>
-    <h2>Apprendre un visage</h2>
+    <h2>${tx("Apprendre un visage", "Teach a face")}</h2>
     <video autoplay muted playsinline></video>
     <div class="msg"></div>
-    <div class="row"><input type="text" placeholder="Prénom" maxlength="30"><button class="go">Apprendre</button>
-      <label>Avec une photo<input type="file" accept="image/*" hidden></label></div>
+    <div class="row"><input type="text" placeholder="${tx("Prénom", "First name")}" maxlength="30"><button class="go">${tx("Apprendre", "Teach")}</button>
+      <label>${tx("Avec une photo", "With a photo")}<input type="file" accept="image/*" hidden></label></div>
     <div class="row list"></div>
-    <button class="close">Fermer</button>
-    <small>Aucune photo n'est gardée : seulement une empreinte en chiffres, dans votre Home Assistant.</small>`;
+    <button class="close">${tx("Fermer", "Close")}</button>
+    <small>${tx("Aucune photo n'est gardée : seulement une empreinte en chiffres, dans votre Home Assistant.", "No photo is kept: only a numeric fingerprint, in your Home Assistant.")}</small>`;
     ["click", "pointerdown", "keydown"].forEach((t) => p.addEventListener(t, (e) => e.stopPropagation()));
     this.card.shadowRoot.appendChild(p);
     const $ = (s) => p.querySelector(s);
     const regard = this.card._regard;
     regard.paused = true; // regarder la caméra ici ne doit pas réveiller l'assistant
-    if (!this.showVideo()) this.say("La caméra n'est pas prête : la photo reste possible.");
+    if (!this.showVideo()) this.say(tx("La caméra n'est pas prête : la photo reste possible.", "The camera is not ready: you can still use a photo."));
     $(".close").onclick = () => this.close();
     $(".go").onclick = () => this.start(cleanName($("input[type=text]").value));
     $("input[type=file]").onchange = (e) => {
@@ -261,7 +265,7 @@ class Visages {
     this.autoClose = setTimeout(() => this.close(), 300000);
     await this.load();
     this.list();
-    loadLib(this.card._config).catch((e) => this.say(`Chargement impossible : ${e.message}`));
+    loadLib(this.card._config).catch((e) => this.say(`${tx("Chargement impossible :", "Could not load:")} ${e.message}`));
   }
 
   showVideo() {
@@ -301,14 +305,14 @@ class Visages {
       row.className = "who";
       row.append(name);
       const del = document.createElement("button");
-      del.textContent = "Effacer";
+      del.textContent = tx("Effacer", "Delete");
       del.onclick = async () => {
         if (del.dataset.sure !== "1") {
           del.dataset.sure = "1";
-          del.textContent = "Vraiment ?";
+          del.textContent = tx("Vraiment ?", "Really?");
           return;
         }
-        await this.save((p) => delete p[name], `${name} est effacé.`);
+        await this.save((p) => delete p[name], `${name} ${tx("est effacé.", "is deleted.")}`);
       };
       row.append(del);
       box.append(row);
@@ -318,24 +322,24 @@ class Visages {
   async save(change, done) {
     // Relire d'abord : un autre appareil du même compte a pu changer la liste.
     this.people = null;
-    if (!(await this.load())) return this.say("Home Assistant ne répond pas, réessayez.");
+    if (!(await this.load())) return this.say(tx("Home Assistant ne répond pas, réessayez.", "Home Assistant is not answering, try again."));
     const people = { ...this.people };
     change(people);
     try {
       await this.store(people);
       this.say(done);
     } catch (e) {
-      this.say(`Enregistrement impossible : ${e.message || e.code}`);
+      this.say(`${tx("Enregistrement impossible :", "Could not save:")} ${e.message || e.code}`);
     }
     this.list();
   }
 
   start(name) {
-    if (!name) return this.say("Écrivez d'abord le prénom.");
-    if (!this.card._regard.stream) return this.say("La caméra n'est pas prête.");
+    if (!name) return this.say(tx("Écrivez d'abord le prénom.", "Type the first name first."));
+    if (!this.card._regard.stream) return this.say(tx("La caméra n'est pas prête.", "The camera is not ready."));
     if (this.enroll) return;
     this.enroll = { name, list: [], timer: setTimeout(() => this.finish(), 45000) };
-    this.say(`${name}, regardez la caméra, seul(e) devant l'écran…`);
+    this.say(`${name}, ${tx("regardez la caméra, seul(e) devant l'écran…", "look at the camera, alone in front of the screen…")}`);
   }
 
   async sample(video, box) {
@@ -348,11 +352,11 @@ class Visages {
       if (en.list.length && Math.hypot(...d.map((v, i) => v - en.list[0][i])) > 0.55) return;
       en.list.push(d);
       const n = en.list.length;
-      const tip = n < 3 ? "regardez droit devant" : n < 5 ? "tournez un peu la tête à gauche" : n < 7 ? "puis un peu à droite" : "et souriez !";
+      const tip = n < 3 ? tx("regardez droit devant", "look straight ahead") : n < 5 ? tx("tournez un peu la tête à gauche", "turn your head slightly left") : n < 7 ? tx("puis un peu à droite", "now slightly right") : tx("et souriez !", "and smile!");
       this.say(`${n}/${SAMPLES} : ${tip}`);
       if (n >= SAMPLES) await this.finish();
     } catch (e) {
-      this.say(`Échec : ${e.message}`);
+      this.say(`${tx("Échec :", "Failed:")} ${e.message}`);
       clearTimeout(en.timer);
       this.enroll = null;
     } finally {
@@ -365,13 +369,13 @@ class Visages {
     if (!en) return;
     clearTimeout(en.timer);
     this.enroll = null;
-    if (en.list.length < 4) return this.say("Je ne vois pas assez bien le visage. Plus près, avec plus de lumière ?");
-    await this.save((p) => (p[en.name] = en.list), `C'est bon, je connais ${en.name} !`);
+    if (en.list.length < 4) return this.say(tx("Je ne vois pas assez bien le visage. Plus près, avec plus de lumière ?", "I can't see the face well enough. Closer, with more light?"));
+    await this.save((p) => (p[en.name] = en.list), tx(`C'est bon, je connais ${en.name} !`, `Done, I know ${en.name}!`));
   }
 
   async fromPhoto(file, name) {
-    if (!name) return this.say("Écrivez d'abord le prénom, puis choisissez la photo.");
-    this.say("J'analyse la photo…");
+    if (!name) return this.say(tx("Écrivez d'abord le prénom, puis choisissez la photo.", "Type the first name first, then choose the photo."));
+    this.say(tx("J'analyse la photo…", "Analysing the photo…"));
     const url = URL.createObjectURL(file);
     try {
       const img = new Image();
@@ -379,13 +383,13 @@ class Visages {
       await img.decode();
       const f = await loadLib(this.card._config);
       const all = await f.detectAllFaces(img, new f.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }));
-      if (all.length !== 1) return this.say(all.length ? "Il y a plusieurs visages sur la photo : prenez-en une avec une seule personne." : "Je ne trouve pas de visage sur cette photo.");
+      if (all.length !== 1) return this.say(all.length ? tx("Il y a plusieurs visages sur la photo : prenez-en une avec une seule personne.", "There are several faces in this photo: use one with a single person.") : tx("Je ne trouve pas de visage sur cette photo.", "I can't find a face in this photo."));
       const b = all[0].box;
       const d = await this.describe(img, { originX: b.x, originY: b.y, width: b.width, height: b.height });
-      if (!d) return this.say("Le visage n'est pas assez net sur cette photo.");
-      await this.save((p) => (p[name] = [...(p[name] || []), d].slice(-20)), `Photo ajoutée pour ${name}.`);
+      if (!d) return this.say(tx("Le visage n'est pas assez net sur cette photo.", "The face is not clear enough in this photo."));
+      await this.save((p) => (p[name] = [...(p[name] || []), d].slice(-20)), `${tx("Photo ajoutée pour", "Photo added for")} ${name}.`);
     } catch (e) {
-      this.say(`Photo illisible : ${e.message}`);
+      this.say(`${tx("Photo illisible :", "Unreadable photo:")} ${e.message}`);
     } finally {
       URL.revokeObjectURL(url);
     }

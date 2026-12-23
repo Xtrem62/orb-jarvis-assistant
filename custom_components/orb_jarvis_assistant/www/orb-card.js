@@ -8,7 +8,11 @@
  * La carte se charge de l'orbe, du micro et de la lecture audio.
  */
 
-const CARD_VERSION = "2.20.4";
+const CARD_VERSION = "2.21.0";
+
+// Textes : français si Home Assistant est en français, anglais sinon.
+const tx = (fr, en) =>
+  String(window.orbJarvisLang || document.documentElement.lang || navigator.language || "en").startsWith("fr") ? fr : en;
 
 const STATE_LABELS = {
   idle: "Je vous écoute quand vous voulez",
@@ -20,6 +24,14 @@ const STATE_LABELS = {
 
 // Petit AudioWorklet : renvoie des blocs PCM 16 bits mono, rééchantillonnés en 16 kHz
 // (ce qu'attendent la reconnaissance vocale et le mot d'activation : 3 fois moins de données).
+const STATE_LABELS_EN = {
+  idle: "Ready when you are",
+  listening: "Listening…",
+  thinking: "Thinking…",
+  speaking: "",
+  error: "Oops…",
+};
+
 const MIC_RATE = 16000;
 const RECORDER_WORKLET = `
 class AvatarRecorder extends AudioWorkletProcessor {
@@ -597,7 +609,14 @@ const WX_LABELS = {
   "windy-variant": "Venteux et nuageux",
 };
 // Demandes de météo reconnues dans la phrase, si l'agent n'a pas appelé l'outil météo.
-const WX_WORDS = /m[ée]t[ée]o|quel temps|temps qu.il fait|pr[ée]visions?|va.t.il (pleuvoir|neiger)|pleuvoir|il pleut|neiger|parapluie/i;
+const WX_LABELS_EN = {
+  "clear-night": "Clear night", cloudy: "Cloudy", exceptional: "Exceptional", fog: "Fog", hail: "Hail",
+  lightning: "Thunderstorms", "lightning-rainy": "Thunderstorms and rain", partlycloudy: "Partly cloudy", pouring: "Pouring",
+  rainy: "Rain", snowy: "Snow", "snowy-rainy": "Sleet", sunny: "Sunny", windy: "Windy",
+  "windy-variant": "Windy and cloudy",
+};
+const wxLabel = (s) => tx(WX_LABELS, WX_LABELS_EN)[s];
+const WX_WORDS = /m[ée]t[ée]o|quel temps|temps qu.il fait|pr[ée]visions?|va.t.il (pleuvoir|neiger)|pleuvoir|il pleut|neiger|parapluie|\bweather|forecast|\brain(ing|y)?\b|\bsnow(ing)?\b|umbrella/i;
 
 const _SUN = `<g class="sun"><g class="rays"><path d="M32 7v6M32 51v6M7 32h6M51 32h6M14.3 14.3l4.2 4.2M45.5 45.5l4.2 4.2M14.3 49.7l4.2-4.2M45.5 18.5l4.2-4.2"/></g><circle cx="32" cy="32" r="11"/></g>`;
 const _MOON = `<path class="moon" d="M38 11a21 21 0 1 0 15 31 17 17 0 0 1-15-31z"/>`;
@@ -626,18 +645,18 @@ function weatherIcon(cond) {
 }
 
 // Questions sur les capteurs : l'agent les lit sans renvoyer leurs identifiants, on se fie à la phrase.
-const CLIMATE_WORDS = /temp[ée]rature|humidit[ée]|degr[ée]s|fait.il (chaud|froid|combien)|il fait (chaud|froid|combien)|thermom/i;
-const OUTSIDE_WORDS = /dehors|ext[ée]rieur|jardin/i;
-const BATT_WORDS = /batteries?|\bpiles?\b/i;
+const CLIMATE_WORDS = /temp[ée]rature|humidit[ée]|degr[ée]s|fait.il (chaud|froid|combien)|il fait (chaud|froid|combien)|thermom|how (hot|cold|warm)|(hot|cold|warm) (is|in)\b/i;
+const OUTSIDE_WORDS = /dehors|ext[ée]rieur|jardin|outside|outdoors?|garden/i;
+const BATT_WORDS = /batter(y|ies?)|\bpiles?\b/i;
 // Pile : contour + niveau (0-100)
 const ICON_BATT = (lvl, low) => `<svg class="ri batt${low ? " low" : ""}" viewBox="0 0 32 32"><rect class="bd" x="4" y="9" width="22" height="14" rx="2.5"/><path class="bd" d="M26 13.5h2.5v5H26"/><rect class="lv" x="6.5" y="11.5" width="${Math.max(1.5, 17 * Math.min(100, lvl) / 100)}" height="9" rx="1"/></svg>`;
-const LIGHT_WORDS = /lumi[eè]res?|lampes?|[ée]clairages?|lustres?|\bled\b|\bspots?\b/i;
-const LIGHT_STATE_WORDS = /allum|[ée]tein/i;
-const OPEN_WORDS = /fen[êe]tres?|\bportes?\b|portail|baie|ouvert|ouverture/i;
+const LIGHT_WORDS = /\blights?\b|\blamps?\b|lumi[eè]res?|lampes?|[ée]clairages?|lustres?|\bled\b|\bspots?\b/i;
+const LIGHT_STATE_WORDS = /allum|[ée]tein|lights? (is |are )?(still )?(on|off)\b|turned (on|off)|\blit\b/i;
+const OPEN_WORDS = /fen[êe]tres?|\bportes?\b|portail|baie|ouvert|ouverture|\b(windows?|doors?|gate|garage)\b/i;
 const ALARM_WORDS = /alarme|alarm/i;
-const HW_WORDS = /devoirs?|travail (a|à) faire|le[çc]ons?|r[ée]viser|contr[ôo]les?|interros?|[ée]valuations?/i;
-const GRADE_WORDS = /\bnotes?\b|moyennes?|bulletin|r[ée]sultats? (scolaires|de)|a eu combien|il a eu/i;
-const EDT_WORDS = /emploi du temps|\bcours\b|commence (a|à) quelle|finit (a|à) quelle|termine (a|à) quelle|quelle heure (il|elle) (commence|finit|termine|sort)|au coll[eè]ge|au lyc[ée]e|[àa] l.[ée]cole/i;
+const HW_WORDS = /homework|devoirs?|travail (a|à) faire|le[çc]ons?|r[ée]viser|contr[ôo]les?|interros?|[ée]valuations?/i;
+const GRADE_WORDS = /\bgrades?\b|\bnotes?\b|moyennes?|bulletin|r[ée]sultats? (scolaires|de)|a eu combien|il a eu/i;
+const EDT_WORDS = /timetable|school schedule|emploi du temps|\bcours\b|commence (a|à) quelle|finit (a|à) quelle|termine (a|à) quelle|quelle heure (il|elle) (commence|finit|termine|sort)|au coll[eè]ge|au lyc[ée]e|[àa] l.[ée]cole/i;
 const SUBJECTS = [
   [/sciences? vie|svt/i, "SVT"], [/histoire/i, "Histoire-géo"], [/musique|musicale/i, "Musique"], [/arts? plast/i, "Arts plastiques"],
   [/anglais/i, "Anglais"], [/espagnol/i, "Espagnol"], [/allemand/i, "Allemand"], [/italien/i, "Italien"], [/latin/i, "Latin"],
@@ -650,15 +669,19 @@ const subjectName = (s) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const locale = () => {
+  const l = window.orbJarvisLang || tx("fr-FR", "en-GB");
+  return l === "en" ? "en-GB" : l; // heure sur 24 h
+};
 const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayLabel = (iso, long) => {
   const today = new Date();
   const tom = new Date(today.getTime() + 864e5);
-  if (iso === isoDay(today)) return long ? "Aujourd'hui" : "Auj.";
-  if (iso === isoDay(tom)) return "Demain";
+  if (iso === isoDay(today)) return long ? tx("Aujourd'hui", "Today") : tx("Auj.", "Today");
+  if (iso === isoDay(tom)) return tx("Demain", "Tomorrow");
   const d = new Date(`${iso}T12:00:00`);
   if (isNaN(d)) return iso;
-  return d.toLocaleDateString("fr-FR", long ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short", day: "numeric" })
+  return d.toLocaleDateString(locale(), long ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short", day: "numeric" })
     .replace(/^./, (c) => c.toUpperCase());
 };
 const frNum = (v) => parseFloat(String(v ?? "").replace(",", "."));
@@ -671,7 +694,7 @@ const ICON_CAL_S = `<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height
 const ICON_TRASH_S = `<svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14M10.5 11v6M13.5 11v6"/></svg>`;
 const ICON_BELL = `<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>`;
 const ICON_CAM = `<svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3z"/></svg>`;
-const CAM_WORDS = /\bcam(?:[ée]ras?)?\b|qui (est|sonne) (à|a) la porte|montre.*(devant|derri[eè]re|entr[ée]e|jardin|palier)/i;
+const CAM_WORDS = /\bcam(?:[ée]ras?)?\b|qui (est|sonne) (à|a) la porte|montre.*(devant|derri[eè]re|entr[ée]e|jardin|palier)|(who.s|someone).*door|show.*(door|front|garden)/i;
 const ICON_CLOCK = `<svg class="si" viewBox="0 0 32 32"><circle cx="16" cy="17" r="11"/><path d="M16 17V11"/><path class="hand" d="M16 17l5 3"/><path d="M12 3h8"/></svg>`;
 const norm = (t) => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const ICON_OPEN = (door) => door
@@ -762,7 +785,10 @@ class AvatarAssistantCard extends HTMLElement {
       calendars: null, // agendas pour les rendez-vous du jour (sinon tous, sauf Pronote, numéros de semaine, recyclable)
       ...config,
     };
-    if (!this.shadowRoot.querySelector(".wrap")) this._build();
+    if (!this.shadowRoot.querySelector(".wrap")) {
+      this._build();
+      this._labels();
+    }
     this.shadowRoot.querySelector(".title .tt").textContent = this._config.name;
     if (this._config.color) this._wrap.style.setProperty("--avatar-color", this._config.color);
     if (this._config.size) this._wrap.style.setProperty("--avatar-size", this._config.size);
@@ -775,6 +801,12 @@ class AvatarAssistantCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    const lang = hass?.locale?.language || hass?.language;
+    if (lang && lang !== window.orbJarvisLang) window.orbJarvisLang = lang;
+    if (this._wrap && this._lang !== lang) {
+      this._lang = lang;
+      this._labels();
+    }
     this._watchConnection();
     if (this._widgets) this._refreshWidgets();
     if (this._amb) this._renderAmbient();
@@ -783,6 +815,18 @@ class AvatarAssistantCard extends HTMLElement {
     this._checkDoorbell();
     if (first && this._config?.wake_word) setTimeout(() => this._resumeWake(), 0);
     if (first) this._keepAwake();
+  }
+
+  // Textes fixes, dans la langue de Home Assistant.
+  _labels() {
+    const $ = (s) => this.shadowRoot.querySelector(s);
+    $(".alert b").textContent = tx("⚠ ALARME DÉCLENCHÉE", "⚠ ALARM TRIGGERED");
+    $(".stage").title = tx("Touchez pour parler", "Tap to talk");
+    $(".stage canvas").setAttribute("aria-label", tx("Orbe de l'assistant", "Assistant orb"));
+    this._input.placeholder = tx("Écrire un message…", "Type a message…");
+    $(".send").setAttribute("aria-label", tx("Envoyer", "Send"));
+    $(".mic").setAttribute("aria-label", tx("Parler", "Talk"));
+    if (this._state === "idle" && !this._run) this._hint.textContent = tx(STATE_LABELS, STATE_LABELS_EN).idle;
   }
 
   // Tablette murale : après une coupure Wi-Fi ou un redémarrage de Home Assistant, la veille
@@ -796,7 +840,7 @@ class AvatarAssistantCard extends HTMLElement {
       if (!this._run) return;
       this._stopAll();
       this._stopPlayback();
-      this._setState("idle", "Connexion perdue, je reviens…");
+      this._setState("idle", tx("Connexion perdue, je reviens…", "Connection lost, I'll be right back…"));
     };
     this._onConnReady = () => {
       if (this._run || this._starting != null) this._stopAll();
@@ -868,17 +912,17 @@ class AvatarAssistantCard extends HTMLElement {
       <ha-card>
         <div class="wrap" data-state="idle">
           <div class="title"><span class="tl"></span><span class="tt"></span><span class="tl r"></span></div>
-          <div class="alert" role="alert"><b>⚠ ALARME DÉCLENCHÉE</b><small>Touchez pour couper la sirène</small></div>
+          <div class="alert" role="alert"><b></b><small></small></div>
           <div class="amb" aria-hidden="true"></div>
-          <div class="stage" title="Touchez pour parler"><canvas role="img" aria-label="Orbe de l'assistant"></canvas></div>
+          <div class="stage"><canvas role="img"></canvas></div>
           <div class="you"></div>
           <div class="bubble" aria-live="polite"></div>
           <div class="chips"></div>
           <div class="widgets"></div>
           <form class="controls">
-            <input type="text" placeholder="Écrire un message…" enterkeyhint="send" autocomplete="off"/>
-            <button type="submit" class="send" aria-label="Envoyer">${ICON_SEND}</button>
-            <button type="button" class="mic" aria-label="Parler" aria-pressed="false">${ICON_MIC}</button>
+            <input type="text" enterkeyhint="send" autocomplete="off"/>
+            <button type="submit" class="send">${ICON_SEND}</button>
+            <button type="button" class="mic" aria-pressed="false">${ICON_MIC}</button>
           </form>
           <div class="hint"></div>
         </div>
@@ -894,7 +938,7 @@ class AvatarAssistantCard extends HTMLElement {
     this._alert.addEventListener("click", () => {
       this._sirenMuted = true;
       this._siren(false);
-      this._alert.querySelector("small").textContent = "Sirène coupée sur cet appareil";
+      this._alert.querySelector("small").textContent = tx("Sirène coupée sur cet appareil", "Siren silenced on this device");
     });
     this._hint = $(".hint");
     this._form = $("form");
@@ -932,7 +976,7 @@ class AvatarAssistantCard extends HTMLElement {
     this._orbDirty = true;
     this._micBtn.innerHTML = state === "listening" ? ICON_STOP : ICON_MIC;
     this._micBtn.setAttribute("aria-pressed", state === "listening" ? "true" : "false");
-    this._hint.textContent = label ?? STATE_LABELS[state] ?? "";
+    this._hint.textContent = label ?? (tx(STATE_LABELS, STATE_LABELS_EN)[state] ?? "");
     if (this._config?.speaking_entity && this._hass) {
       const speaking = state === "speaking";
       if (speaking !== this._speakingFlag) {
@@ -988,7 +1032,7 @@ class AvatarAssistantCard extends HTMLElement {
         const dead = !ko && t.id && this._hass?.states?.[t.id]?.state === "unavailable";
         const c = document.createElement("span");
         c.className = "chip" + (ko || dead ? " ko" : "");
-        c.textContent = dead ? `⚠ ${name} : hors ligne` : (ko ? "✕ " : "✓ ") + name;
+        c.textContent = dead ? `⚠ ${name}${tx(" : hors ligne", ": offline")}` : (ko ? "✕ " : "✓ ") + name;
         if (dead) offline.push(name);
         if (!ko && this._devShown?.includes(t.id)) return; // déjà en vignette
         this._chips.appendChild(c);
@@ -1050,7 +1094,7 @@ class AvatarAssistantCard extends HTMLElement {
         el.className = "wg dev";
         el.dataset.id = id;
         el.innerHTML = `${deviceIcon(id.split(".")[0])}<div><div class="dn"></div><div class="ds"></div></div>
-          <button class="x" aria-label="Fermer">×</button><div class="bar"></div>`;
+          <button class="x" aria-label="${tx("Fermer", "Close")}">×</button><div class="bar"></div>`;
         el.querySelector(".x").addEventListener("click", () => this._dropWidget(el));
         this._widgets.prepend(el);
       }
@@ -1078,21 +1122,21 @@ class AvatarAssistantCard extends HTMLElement {
       domain === "scene" ? true : s === "on");
     const pct = (v) => `${Math.round(v)} %`;
     let label;
-    if (dead) label = "Hors ligne : rien n'a changé";
-    else if (domain === "light") label = on ? (a.brightness != null ? `Allumé · ${pct(a.brightness / 2.55)}` : "Allumé") : "Éteint";
-    else if (domain === "fan") label = on ? (a.percentage ? `En marche · ${pct(a.percentage)}` : "En marche") : "Arrêté";
+    if (dead) label = tx("Hors ligne : rien n'a changé", "Offline: nothing changed");
+    else if (domain === "light") label = on ? (a.brightness != null ? `${tx("Allumé", "On")} · ${pct(a.brightness / 2.55)}` : tx("Allumé", "On")) : tx("Éteint", "Off");
+    else if (domain === "fan") label = on ? (a.percentage ? `${tx("En marche", "On")} · ${pct(a.percentage)}` : tx("En marche", "On")) : tx("Arrêté", "Off");
     else if (domain === "cover")
-      label = ({ open: "Ouvert", closed: "Fermé", opening: "Ouverture…", closing: "Fermeture…" }[s] || s) +
+      label = ({ open: tx("Ouvert", "Open"), closed: tx("Fermé", "Closed"), opening: tx("Ouverture…", "Opening…"), closing: tx("Fermeture…", "Closing…") }[s] || s) +
         (a.current_position != null && s !== "closed" ? ` · ${pct(a.current_position)}` : "");
-    else if (domain === "lock") label = { locked: "Verrouillé", unlocked: "Déverrouillé", locking: "Verrouillage…", unlocking: "Déverrouillage…", open: "Ouvert" }[s] || s;
-    else if (domain === "climate") label = on ? `En marche${a.temperature != null ? ` · consigne ${a.temperature}°` : ""}` : "Arrêté";
-    else if (domain === "media_player") label = { playing: "Lecture", paused: "En pause", off: "Éteint", standby: "En veille" }[s] || "Allumé";
-    else if (domain === "scene") label = "Scène activée";
+    else if (domain === "lock") label = { locked: tx("Verrouillé", "Locked"), unlocked: tx("Déverrouillé", "Unlocked"), locking: tx("Verrouillage…", "Locking…"), unlocking: tx("Déverrouillage…", "Unlocking…"), open: tx("Ouvert", "Open") }[s] || s;
+    else if (domain === "climate") label = on ? `${tx("En marche", "On")}${a.temperature != null ? ` · ${tx("consigne", "set to")} ${a.temperature}°` : ""}` : tx("Arrêté", "Off");
+    else if (domain === "media_player") label = { playing: tx("Lecture", "Playing"), paused: tx("En pause", "Paused"), off: tx("Éteint", "Off"), standby: tx("En veille", "Standby") }[s] || tx("Allumé", "On");
+    else if (domain === "scene") label = tx("Scène activée", "Scene activated");
     else if (domain === "alarm_control_panel")
-      label = s === "triggered" ? "ALARME DÉCLENCHÉE" : s === "arming" ? "Armement en cours…" : s === "pending" ? "Délai d'entrée…" :
-        s === "disarmed" ? "Désarmée" : ({ armed_away: "Armée · absence", armed_home: "Armée · présence", armed_night: "Armée · nuit",
-          armed_vacation: "Armée · vacances" }[s] || (on ? "Armée" : s));
-    else label = on ? "Allumé" : "Éteint";
+      label = s === "triggered" ? tx("ALARME DÉCLENCHÉE", "ALARM TRIGGERED") : s === "arming" ? tx("Armement en cours…", "Arming…") : s === "pending" ? tx("Délai d'entrée…", "Entry delay…") :
+        s === "disarmed" ? tx("Désarmée", "Disarmed") : ({ armed_away: tx("Armée · absence", "Armed · away"), armed_home: tx("Armée · présence", "Armed · home"), armed_night: tx("Armée · nuit", "Armed · night"),
+          armed_vacation: tx("Armée · vacances", "Armed · vacation") }[s] || (on ? tx("Armée", "Armed") : s));
+    else label = on ? tx("Allumé", "On") : tx("Éteint", "Off");
     // Couleur réelle de la lampe quand elle est connue
     let lc = domain === "light" ? "#ffd27a" : domain === "lock" ? "#3ddc84" : "var(--c)";
     if (domain === "alarm_control_panel")
@@ -1125,7 +1169,7 @@ class AvatarAssistantCard extends HTMLElement {
       el = document.createElement("div");
       el.className = "wg wx";
       el.dataset.id = entity;
-      el.innerHTML = `<button class="x" aria-label="Fermer">×</button>
+      el.innerHTML = `<button class="x" aria-label="${tx("Fermer", "Close")}">×</button>
         <div class="wx-top"><span class="wx-ic"></span><div><div class="wx-t"></div><div class="wx-c"></div></div></div>
         <div class="wx-meta"></div><div class="wx-fc"></div><div class="wx-loc"></div><div class="bar"></div>`;
       el.querySelector(".x").addEventListener("click", () => this._dropWidget(el));
@@ -1156,33 +1200,33 @@ class AvatarAssistantCard extends HTMLElement {
     if (!st || st === el._st) return;
     el._st = st;
     const a = st.attributes || {};
-    const n = (v, d = 1) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d });
+    const n = (v, d = 1) => Number(v).toLocaleString(locale(), { maximumFractionDigits: d });
     if (el._cond !== st.state) {
       el._cond = st.state;
       el.querySelector(".wx-ic").innerHTML = weatherIcon(st.state);
     }
     el.querySelector(".wx-t").textContent = a.temperature != null ? `${n(a.temperature)}°` : "–";
-    el.querySelector(".wx-c").textContent = WX_LABELS[st.state] || st.state;
+    el.querySelector(".wx-c").textContent = wxLabel(st.state) || st.state;
     const meta = [];
-    if (a.apparent_temperature != null) meta.push(["Ressenti", `${n(a.apparent_temperature, 0)}°`]);
-    if (a.humidity != null) meta.push(["Humidité", `${n(a.humidity, 0)} %`]);
-    if (a.wind_speed != null) meta.push(["Vent", `${n(a.wind_speed, 0)} ${a.wind_speed_unit || "km/h"}`]);
-    if (a.precipitation != null) meta.push(["Pluie", `${n(a.precipitation)} ${a.precipitation_unit || "mm"}`]);
+    if (a.apparent_temperature != null) meta.push([tx("Ressenti", "Feels like"), `${n(a.apparent_temperature, 0)}°`]);
+    if (a.humidity != null) meta.push([tx("Humidité", "Humidity"), `${n(a.humidity, 0)} %`]);
+    if (a.wind_speed != null) meta.push([tx("Vent", "Wind"), `${n(a.wind_speed, 0)} ${a.wind_speed_unit || "km/h"}`]);
+    if (a.precipitation != null) meta.push([tx("Pluie", "Rain"), `${n(a.precipitation)} ${a.precipitation_unit || "mm"}`]);
     el.querySelector(".wx-meta").innerHTML = meta.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("");
     const fc = el._fc;
     const box = el.querySelector(".wx-fc");
     if (fc?.list?.length) {
       const now = Date.now();
       const items = fc.list.filter((f) => new Date(f.datetime).getTime() > now - 30 * 60000).slice(0, 5);
-      const days = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+      const days = tx(["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
       box.innerHTML = items.map((f) => {
         const d = new Date(f.datetime);
-        const lbl = fc.type === "hourly" ? `${d.getHours()} h` : days[d.getDay()];
+        const lbl = fc.type === "hourly" ? tx(`${d.getHours()} h`, `${d.getHours()}:00`) : days[d.getDay()];
         return `<div><span>${lbl}</span>${weatherIcon(f.condition)}<b>${f.temperature != null ? n(f.temperature, 0) + "°" : "–"}</b></div>`;
       }).join("");
     } else box.innerHTML = "";
     const name = (a.friendly_name || "").trim();
-    el.querySelector(".wx-loc").textContent = `${name ? name + " · " : ""}en direct`;
+    el.querySelector(".wx-loc").textContent = `${name ? name + " · " : ""}${tx("en direct", "live")}`;
   }
 
   // Météo, températures, ouvertures et alarme selon la question posée
@@ -1192,7 +1236,7 @@ class AvatarAssistantCard extends HTMLElement {
     if (run.weather || WX_WORDS.test(text) || (CLIMATE_WORDS.test(text) && OUTSIDE_WORDS.test(text)))
       this._showWeather(run.weatherEntity);
     else if (CLIMATE_WORDS.test(text)) this._showClimate(text);
-    if (OPEN_WORDS.test(text) && !BATT_WORDS.test(text)) this._showOpenings(text);
+    if (OPEN_WORDS.test(text) && !BATT_WORDS.test(text) && !run.cam && !CAM_WORDS.test(text)) this._showOpenings(text);
     if (typeof run.cam === "string") {
       if (this._hass.states[run.cam]) this._showCamera(run.cam, {});
       else this._showCameraFor(`${run.cam} ${text}`);
@@ -1222,7 +1266,7 @@ class AvatarAssistantCard extends HTMLElement {
     this._alarmOn = on;
     this._wrap.toggleAttribute("data-alarm", on);
     this._orbDirty = true;
-    if (on) this._alert.querySelector("small").textContent = this._config.alarm_siren ? "Touchez pour couper la sirène" : "";
+    if (on) this._alert.querySelector("small").textContent = this._config.alarm_siren ? tx("Touchez pour couper la sirène", "Tap to silence the siren") : "";
     else this._sirenMuted = false;
     this._siren(on);
   }
@@ -1315,16 +1359,16 @@ class AvatarAssistantCard extends HTMLElement {
         return `<div class="row" style="--tc2:${isNaN(t) ? "#888" : tempColor(t)}">
           ${ICON_THERMO.replace('class="merc" x', `class="merc" style="transform:scaleY(${fill.toFixed(2)})" x`)}
           <span class="rn">${r.name}</span>
-          <span class="rv">${isNaN(hu) ? "" : `${ICON_DROP} ${Math.round(hu)} %&nbsp;&nbsp;`}<b class="temp">${isNaN(t) ? "–" : t.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + "°"}</b></span></div>`;
+          <span class="rv">${isNaN(hu) ? "" : `${ICON_DROP} ${Math.round(hu)} %&nbsp;&nbsp;`}<b class="temp">${isNaN(t) ? "–" : t.toLocaleString(locale(), { maximumFractionDigits: 1 }) + "°"}</b></span></div>`;
       }).join("");
       const avgS = avgId && !want.length ? parseFloat(this._hass.states[avgId]?.state) : NaN;
       const avg = !isNaN(avgS) ? avgS : vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       const one = list.length === 1;
       el.querySelector(".pn-l").style.display = one ? "none" : "";
-      el.querySelector(".pn-h").innerHTML = `${ICON_THERMO}<div style="flex:1"><b>${one ? list[0].name : "Températures"}</b>
+      el.querySelector(".pn-h").innerHTML = `${ICON_THERMO}<div style="flex:1"><b>${one ? list[0].name : tx("Températures", "Temperatures")}</b>
         <small>${one ? el.querySelector(".rv")?.innerHTML.replace(/<b[\s\S]*$/, "").replace(/&nbsp;/g, "") || "" :
-          avg == null ? "" : `Moyenne ${avg.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}°`}</small></div>
-        ${one && avg != null ? `<span class="temp pn-big">${avg.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}°</span>` : ""}`;
+          avg == null ? "" : `${tx("Moyenne", "Average")} ${avg.toLocaleString(locale(), { maximumFractionDigits: 1 })}°`}</small></div>
+        ${one && avg != null ? `<span class="temp pn-big">${avg.toLocaleString(locale(), { maximumFractionDigits: 1 })}°</span>` : ""}`;
       el.style.setProperty("--tc2", avg == null ? "#888" : tempColor(avg));
     }, () => [...list.flatMap((r) => [r.t, r.h]), avgId].filter(Boolean));
   }
@@ -1354,8 +1398,8 @@ class AvatarAssistantCard extends HTMLElement {
       return;
     }
     const now = new Date();
-    const time = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    const date = now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
+    const time = now.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+    const date = now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
     const wids = Object.keys(h.states).filter((id) => id.startsWith("weather."));
     const wid = this._config.weather_entity || wids.find((id) => id !== "weather.home") || wids[0];
     const w = wid && h.states[wid];
@@ -1363,35 +1407,38 @@ class AvatarAssistantCard extends HTMLElement {
     const alarm = this._alarmEntity();
     const a = alarm && h.states[alarm]?.state;
     if (a && a !== "unavailable") {
-      const lab = { disarmed: "Alarme désarmée", triggered: "Alarme déclenchée !", arming: "Alarme en cours d'armement", pending: "Alarme : entrée détectée" }[a] ||
-        (a.startsWith("armed") ? "Alarme armée" : `Alarme : ${a}`);
+      const lab = { disarmed: tx("Alarme désarmée", "Alarm disarmed"), triggered: tx("Alarme déclenchée !", "Alarm triggered!"), arming: tx("Alarme en cours d'armement", "Alarm arming"), pending: tx("Alarme : entrée détectée", "Alarm: entry detected") }[a] ||
+        (a.startsWith("armed") ? tx("Alarme armée", "Alarm armed") : `${tx("Alarme :", "Alarm:")} ${a}`);
       items.push([a === "triggered" ? "bad" : a.startsWith("armed") ? "ok" : a === "disarmed" ? "" : "warn", ICON_SHIELD_S, lab]);
     }
     const open = this._openingIds().filter((id) => h.states[id]?.state === "on");
     items.push(open.length
       ? ["warn", ICON_DOOR_S, `${open.length > 2 ? `${open.length} ouvertures` : open.map((id) => (h.states[id].attributes.friendly_name || id).replace(/\s*\?$/, "").replace(/^capteur\s+/i, "").trim().replace(/^./, (c) => c.toUpperCase())).join(", ")} : ouvert${open.length > 1 ? "s" : ""}`]
-      : ["ok", ICON_DOOR_S, "Tout est fermé"]);
+      : ["ok", ICON_DOOR_S, tx("Tout est fermé", "Everything is closed")]);
     const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
     const td = days.indexOf(String(this._config.trash_day || "").toLowerCase().slice(0, 3));
     if (td >= 0) {
       const eve = (td + 6) % 7; // la veille au soir
-      if (now.getDay() === eve && now.getHours() >= 12) items.push(["warn", ICON_TRASH_S, "Poubelles à sortir ce soir"]);
-      else if (now.getDay() === td && now.getHours() < 11) items.push(["", ICON_TRASH_S, "Collecte des poubelles ce matin"]);
+      if (now.getDay() === eve && now.getHours() >= 12) items.push(["warn", ICON_TRASH_S, tx("Poubelles à sortir ce soir", "Take the bins out tonight")]);
+      else if (now.getDay() === td && now.getHours() < 11) items.push(["", ICON_TRASH_S, tx("Collecte des poubelles ce matin", "Bin collection this morning")]);
     }
     this._loadAgenda(now);
-    const hm = (d) => `${d.getHours()} h${d.getMinutes() ? " " + String(d.getMinutes()).padStart(2, "0") : ""}`;
+    const hm = (d) => tx(
+      `${d.getHours()} h${d.getMinutes() ? " " + String(d.getMinutes()).padStart(2, "0") : ""}`,
+      d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
+    );
     const evs = (this._agenda || []).filter((e) => e.end > now);
     const timed = evs.filter((e) => !e.allDay).sort((x, y) => x.start - y.start);
     const allDay = evs.filter((e) => e.allDay);
     for (const e of timed.slice(0, 2)) {
-      items.push(["cal", ICON_CAL_S, e.start <= now ? `En cours : ${e.title}` : `Rendez-vous à ${hm(e.start)} : ${e.title}`]);
+      items.push(["cal", ICON_CAL_S, e.start <= now ? `${tx("En cours :", "Now:")} ${e.title}` : tx(`Rendez-vous à ${hm(e.start)} : ${e.title}`, `${hm(e.start)}: ${e.title}`)]);
     }
     if (timed.length > 2) items.push(["cal", ICON_CAL_S, `et ${timed.length - 2} autre${timed.length > 3 ? "s" : ""} rendez-vous aujourd'hui`]);
     if (allDay.length) items.push(["cal", ICON_CAL_S, `Aujourd'hui : ${allDay.slice(0, 2).map((e) => e.title).join(", ")}`]);
-    if (this._agenda && !evs.length) items.push(["", ICON_CAL_S, this._agenda.length ? "Plus de rendez-vous aujourd'hui" : "Pas de rendez-vous aujourd'hui"]);
+    if (this._agenda && !evs.length) items.push(["", ICON_CAL_S, this._agenda.length ? tx("Plus de rendez-vous aujourd'hui", "No more appointments today") : tx("Pas de rendez-vous aujourd'hui", "No appointments today")]);
     const t = w ? parseFloat(w.attributes.temperature) : NaN;
     const html = `<div class="am-t">${time}</div><div class="am-d">${date}</div>
-      ${w ? `<div class="am-w">${weatherIcon(w.state)}<b>${isNaN(t) ? "" : Math.round(t) + "°"}</b><span>${WX_LABELS[w.state] || ""}</span></div>` : ""}
+      ${w ? `<div class="am-w">${weatherIcon(w.state)}<b>${isNaN(t) ? "" : Math.round(t) + "°"}</b><span>${wxLabel(w.state) || ""}</span></div>` : ""}
       <div class="am-s">${items.map(([c, ic, txt]) => `<div class="am-i ${c}">${ic}<span>${esc(txt)}</span></div>`).join("")}</div>`;
     if (html !== this._ambHtml) {
       this._ambHtml = html;
@@ -1476,7 +1523,7 @@ class AvatarAssistantCard extends HTMLElement {
       this._you.textContent = "";
       this._setChips(null);
       this._setBubble(text);
-      if (!/sonne/i.test(text)) this._showSensors({ text });
+      if (!/sonne|doorbell|at the door/i.test(text)) this._showSensors({ text });
       this._wakeChecked = this._wakeChecked && !!this._pipe;
       await this._wakeInfo();
       const pipe = this._pipe || {};
@@ -1485,16 +1532,16 @@ class AvatarAssistantCard extends HTMLElement {
         const res = await this._hass.callApi("POST", "tts_get_url", {
           engine_id: pipe.tts_engine,
           message: text,
-          language: pipe.tts_language || pipe.language || "fr-FR",
+          language: pipe.tts_language || pipe.language || locale(),
           ...(pipe.tts_voice ? { options: { voice: pipe.tts_voice } } : {}),
         });
         url = res?.path || res?.url;
       }
       this._ensureAudioCtx();
       this._chime();
-      this._setState("speaking", "Annonce");
+      this._setState("speaking", tx("Annonce", "Announcement"));
       const ok = url ? await this._play(url) : false;
-      if (this._state === "speaking") this._setState("idle", ok || !url ? undefined : "🔇 Le son est bloqué par l'appareil");
+      if (this._state === "speaking") this._setState("idle", ok || !url ? undefined : tx("🔇 Le son est bloqué par l'appareil", "🔇 Sound is blocked by the device"));
     } catch (e) {
       if (this._state === "speaking") this._setState("idle");
     } finally {
@@ -1526,8 +1573,8 @@ class AvatarAssistantCard extends HTMLElement {
       const open = sorted.filter((id) => this._hass.states[id]?.state === "on").length;
       el.classList.toggle("ok", !open);
       el.classList.toggle("warn", !!open);
-      el.querySelector(".pn-h").innerHTML = `${ICON_OPEN(false)}<div><b>Ouvertures</b>
-        <small>${open ? `${open} ouverte${open > 1 ? "s" : ""}` : ids.length > 1 ? "✓ Tout est fermé" : "✓ Fermée"}</small></div>`;
+      el.querySelector(".pn-h").innerHTML = `${ICON_OPEN(false)}<div><b>${tx("Ouvertures", "Doors and windows")}</b>
+        <small>${open ? tx(`${open} ouverte${open > 1 ? "s" : ""}`, `${open} open`) : ids.length > 1 ? tx("✓ Tout est fermé", "✓ Everything is closed") : tx("✓ Fermée", "✓ Closed")}</small></div>`;
       const many = sorted.length > 5;
       const shown = many ? sorted.filter((id) => !["off"].includes(this._hass.states[id]?.state)) : sorted;
       const rest = sorted.length - shown.length;
@@ -1537,9 +1584,9 @@ class AvatarAssistantCard extends HTMLElement {
         const door = st?.attributes.device_class === "door" || st?.attributes.device_class === "garage_door" || /porte|portail/i.test(st?.attributes.friendly_name || "");
         return `<div class="row${st?.state === "on" ? " open" : ""}${dead ? " dead" : ""}">${ICON_OPEN(door)}
           <span class="rn">${(st?.attributes.friendly_name || id).replace(/\s*\?$/, "").trim()}</span>
-          <span class="rv">${dead ? "hors ligne" : st.state === "on" ? "Ouverte" : "Fermée"}</span></div>`;
-      }).join("") + (rest ? `<div class="row">${ICON_OPEN(false)}<span class="rn">${shown.length ? "Les autres" : "Toutes les ouvertures"}</span>
-          <span class="rv" style="color:#3ddc84">✓ ${rest} fermée${rest > 1 ? "s" : ""}</span></div>` : "");
+          <span class="rv">${dead ? tx("hors ligne", "offline") : st.state === "on" ? tx("Ouverte", "Open") : tx("Fermée", "Closed")}</span></div>`;
+      }).join("") + (rest ? `<div class="row">${ICON_OPEN(false)}<span class="rn">${shown.length ? tx("Les autres", "The others") : tx("Toutes les ouvertures", "All doors and windows")}</span>
+          <span class="rv" style="color:#3ddc84">✓ ${rest} ${tx(`fermée${rest > 1 ? "s" : ""}`, "closed")}</span></div>` : "");
     }, () => ids);
   }
 
@@ -1557,14 +1604,14 @@ class AvatarAssistantCard extends HTMLElement {
       const on = ids.filter((id) => this._hass.states[id]?.state === "on");
       el.classList.toggle("lit", !!on.length);
       el.classList.toggle("ok", !on.length);
-      el.querySelector(".pn-h").innerHTML = `${ICON_BULB(on.length)}<div><b>Lumières</b>
-        <small>${on.length ? `${on.length} allumée${on.length > 1 ? "s" : ""}` : "✓ Tout est éteint"}</small></div>`;
+      el.querySelector(".pn-h").innerHTML = `${ICON_BULB(on.length)}<div><b>${tx("Lumières", "Lights")}</b>
+        <small>${on.length ? tx(`${on.length} allumée${on.length > 1 ? "s" : ""}`, `${on.length} on`) : tx("✓ Tout est éteint", "✓ Everything is off")}</small></div>`;
       const shown = on.slice(0, 8);
       const name = (id) => esc((this._hass.states[id]?.attributes.friendly_name || id).trim());
       el.querySelector(".pn-l").innerHTML = shown.map((id) => {
         const b = this._hass.states[id]?.attributes.brightness;
         return `<div class="row lit">${ICON_BULB(true)}<span class="rn">${name(id)}</span>
-          <span class="rv">${b ? Math.round((b / 255) * 100) + " %" : "Allumée"}</span></div>`;
+          <span class="rv">${b ? Math.round((b / 255) * 100) + " %" : tx("Allumée", "On")}</span></div>`;
       }).join("") + (on.length > shown.length ? `<div class="row">${ICON_BULB(true)}<span class="rn">et ${on.length - shown.length} autre${on.length - shown.length > 1 ? "s" : ""}</span><span class="rv"></span></div>` : "");
     }, () => ids);
   }
@@ -1590,8 +1637,8 @@ class AvatarAssistantCard extends HTMLElement {
       const low = list.filter((b) => b.lvl < lim);
       el.classList.toggle("weak", !!low.length);
       el.classList.toggle("ok", !low.length);
-      el.querySelector(".pn-h").innerHTML = `${ICON_BATT(low.length ? 8 : 100, low.length)}<div><b>Piles des capteurs</b>
-        <small>${low.length ? `${low.length} presque vide${low.length > 1 ? "s" : ""} (moins de ${lim} %)` : `✓ Toutes au-dessus de ${lim} %`}</small></div>`;
+      el.querySelector(".pn-h").innerHTML = `${ICON_BATT(low.length ? 8 : 100, low.length)}<div><b>${tx("Piles des capteurs", "Sensor batteries")}</b>
+        <small>${low.length ? tx(`${low.length} presque vide${low.length > 1 ? "s" : ""} (moins de ${lim} %)`, `${low.length} almost empty (below ${lim}%)`) : tx(`✓ Toutes au-dessus de ${lim} %`, `✓ All above ${lim}%`)}</small></div>`;
       // Les vides d'abord, puis les plus faibles pour info
       const shown = (low.length ? low : list).slice(0, low.length ? 8 : 3);
       el.querySelector(".pn-l").innerHTML = shown.map((b) => `<div class="row${b.lvl < lim ? " weak" : ""}">${ICON_BATT(b.lvl, b.lvl < lim)}
@@ -1643,13 +1690,13 @@ class AvatarAssistantCard extends HTMLElement {
       const todo = list.filter((w) => !w.done).length;
       el.classList.toggle("ok", !todo);
       el.classList.toggle("warn", !!todo);
-      el.querySelector(".pn-h").innerHTML = `${ICON_BOOK}<div><b>Devoirs · ${esc(kid.name)}</b>
-        <small>${onlyDay ? dayLabel(onlyDay) + " · " : ""}${todo ? `${todo} à faire` : list.length ? "✓ Tout est fait" : "✓ Rien à faire"}</small></div>`;
+      el.querySelector(".pn-h").innerHTML = `${ICON_BOOK}<div><b>${tx("Devoirs", "Homework")} · ${esc(kid.name)}</b>
+        <small>${onlyDay ? dayLabel(onlyDay) + " · " : ""}${todo ? `${todo} ${tx("à faire", "to do")}` : list.length ? tx("✓ Tout est fait", "✓ All done") : tx("✓ Rien à faire", "✓ Nothing to do")}</small></div>`;
       el.querySelector(".pn-l").innerHTML = list.slice(0, 6).map((w) => `
         <div class="row sc ${w.done ? "done" : "todo"}" style="--sc:${esc(w.background_color || "var(--c)")}">
           <span class="sd">${esc(dayLabel(String(w.date)))}</span>
           <span class="rn"><b>${esc(subjectName(w.subject))}</b>${esc(w.short_description || w.description)}</span>
-          <span class="rv">${w.done ? "✓" : "à faire"}</span></div>`).join("") ||
+          <span class="rv">${w.done ? "✓" : tx("à faire", "to do")}</span></div>`).join("") ||
         `<div class="row sc done"><span class="rn">Aucun devoir 🎉</span></div>`;
     }, () => [id], secs);
   }
@@ -1666,9 +1713,9 @@ class AvatarAssistantCard extends HTMLElement {
       const one = subj.length === 1 ? colors[subj[0]] : null;
       const avg = one ? frNum(one.average) : frNum(h.states[oid]?.state);
       const period = h.states[`${kid.p}_current_period`]?.state;
-      el.querySelector(".pn-h").innerHTML = `${ICON_GRADE}<div style="flex:1"><b>${one ? esc(subj[0]) : "Notes"} · ${esc(kid.name)}</b>
-        <small>${one ? `Classe ${esc(one.class)}` : esc(period || "Moyenne générale")}</small></div>
-        ${isNaN(avg) ? "" : `<span class="pn-big" style="color:${gradeColor(avg / 20)}">${avg.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</span>`}`;
+      el.querySelector(".pn-h").innerHTML = `${ICON_GRADE}<div style="flex:1"><b>${one ? esc(subj[0]) : tx("Notes", "Grades")} · ${esc(kid.name)}</b>
+        <small>${one ? `${tx("Classe", "Class")} ${esc(one.class)}` : esc(period || tx("Moyenne générale", "Overall average"))}</small></div>
+        ${isNaN(avg) ? "" : `<span class="pn-big" style="color:${gradeColor(avg / 20)}">${avg.toLocaleString(locale(), { maximumFractionDigits: 1 })}</span>`}`;
       el.querySelector(".pn-l").innerHTML = grades.slice(0, 5).map((g) => {
         const n = frNum(g.grade), on = frNum(g.out_of);
         const sn = subjectName(g.subject);
@@ -1676,8 +1723,8 @@ class AvatarAssistantCard extends HTMLElement {
           <span class="sd">${esc(dayLabel(String(g.date)))}</span>
           <span class="rn"><b>${esc(sn)}</b>${esc(g.comment || "")}</span>
           <span class="rv"><span class="gr" style="color:${gradeColor(n / on)}">${esc(g.grade)}</span>/${esc(g.out_of)}
-            <small>classe ${esc(g.class_average || "–")}</small></span></div>`;
-      }).join("") || `<div class="row sc"><span class="rn">Pas encore de note</span></div>`;
+            <small>${tx("classe", "class")} ${esc(g.class_average || "–")}</small></span></div>`;
+      }).join("") || `<div class="row sc"><span class="rn">${tx("Pas encore de note", "No grades yet")}</span></div>`;
     }, () => [gid, aid, oid], secs);
   }
 
@@ -1703,16 +1750,16 @@ class AvatarAssistantCard extends HTMLElement {
       const hm = (v) => (v ? String(v).slice(11, 16).replace(":", "h") : "");
       const nowT = Date.now();
       const cx = lessons.filter((l) => l.canceled).length;
-      el.querySelector(".pn-h").innerHTML = `${ICON_CLOCK}<div><b>${iso ? esc(dayLabel(iso, true)) : "Pas de cours"} · ${esc(kid.name)}</b>
-        <small>${start ? `${hm(a.day_start_at)} → ${hm(a.day_end_at)}` : ""}${cx ? ` · <span style="color:#ff6b7a">${cx} annulé${cx > 1 ? "s" : ""}</span>` : ""}</small></div>`;
+      el.querySelector(".pn-h").innerHTML = `${ICON_CLOCK}<div><b>${iso ? esc(dayLabel(iso, true)) : tx("Pas de cours", "No lessons")} · ${esc(kid.name)}</b>
+        <small>${start ? `${hm(a.day_start_at)} → ${hm(a.day_end_at)}` : ""}${cx ? ` · <span style="color:#ff6b7a">${cx} ${tx(`annulé${cx > 1 ? "s" : ""}`, "cancelled")}</span>` : ""}</small></div>`;
       el.querySelector(".pn-l").innerHTML = lessons.map((l) => {
         const live = new Date(l.start_at).getTime() <= nowT && nowT < new Date(l.end_at).getTime() && !l.canceled;
         const info = l.canceled ? "" : l.status && l.status !== "Cours normal" ? `<span class="info">${esc(l.status)}</span>` : "";
         return `<div class="row sc${l.canceled ? " cx" : ""}${live ? " now" : ""}" style="--sc:${esc(l.background_color || "var(--c)")}">
           <span class="sd">${esc(l.start_time || "")}</span>
           <span class="rn"><b>${esc(subjectName(l.lesson))}</b>${info}</span>
-          <span class="rv">${l.canceled ? "Annulé" : esc(l.classroom ? `Salle ${l.classroom}` : "")}</span></div>`;
-      }).join("") || `<div class="row sc"><span class="rn">Aucun cours 🎉</span></div>`;
+          <span class="rv">${l.canceled ? tx("Annulé", "Cancelled") : esc(l.classroom ? `${tx("Salle", "Room")} ${l.classroom}` : "")}</span></div>`;
+      }).join("") || `<div class="row sc"><span class="rn">${tx("Aucun cours 🎉", "No lessons 🎉")}</span></div>`;
     }, () => [id], secs);
   }
 
@@ -1723,7 +1770,7 @@ class AvatarAssistantCard extends HTMLElement {
       el = document.createElement("div");
       el.className = "wg pn";
       el.dataset.kind = kind;
-      el.innerHTML = `<button class="x" aria-label="Fermer">×</button><div class="pn-h"></div><div class="pn-l"></div><div class="bar"></div>`;
+      el.innerHTML = `<button class="x" aria-label="${tx("Fermer", "Close")}">×</button><div class="pn-h"></div><div class="pn-l"></div><div class="bar"></div>`;
       el.querySelector(".x").addEventListener("click", () => this._dropWidget(el));
       this._widgets.append(el);
     }
@@ -1805,9 +1852,9 @@ class AvatarAssistantCard extends HTMLElement {
       const key = `${id}|${ring ? 1 : 0}`;
       if (el.dataset.cam === key) return;
       el.dataset.cam = key;
-      el.querySelector(".pn-h").innerHTML = `${ring ? ICON_BELL : ICON_CAM}<div><b>${ring ? "On sonne à la porte" : esc(name)}</b>
-        <small>${ring ? `${esc(name)} · ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "En direct"}</small></div>`;
-      el.querySelector(".pn-l").innerHTML = `<div class="cam-v"><div class="wait">Connexion à la caméra…</div><img alt=""/><span class="live">DIRECT</span></div>`;
+      el.querySelector(".pn-h").innerHTML = `${ring ? ICON_BELL : ICON_CAM}<div><b>${ring ? tx("On sonne à la porte", "Someone is at the door") : esc(name)}</b>
+        <small>${ring ? `${esc(name)} · ${new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}` : tx("En direct", "Live")}</small></div>`;
+      el.querySelector(".pn-l").innerHTML = `<div class="cam-v"><div class="wait">${tx("Connexion à la caméra…", "Connecting to the camera…")}</div><img alt=""/><span class="live">${tx("DIRECT", "LIVE")}</span></div>`;
       const img = el.querySelector(".cam-v img");
       let busy = false;
       const load = () => {
@@ -2148,7 +2195,7 @@ class AvatarAssistantCard extends HTMLElement {
     this._ensureAudioCtx();
     this._setState("speaking");
     const ok = await this._play(url);
-    if (this._state === "speaking") this._setState("idle", ok ? undefined : "🔇 Le son est bloqué par l'appareil");
+    if (this._state === "speaking") this._setState("idle", ok ? undefined : tx("🔇 Le son est bloqué par l'appareil", "🔇 Sound is blocked by the device"));
     this._scheduleWake();
   }
 
@@ -2177,7 +2224,7 @@ class AvatarAssistantCard extends HTMLElement {
     const stale = () => gen != null && gen !== this._listenGen;
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error(
-        "Micro indisponible : ouvrez Home Assistant en HTTPS (ou via l'app mobile) pour utiliser la voix. Vous pouvez écrire en attendant."
+        tx("Micro indisponible : ouvrez Home Assistant en HTTPS (ou via l'app mobile) pour utiliser la voix. Vous pouvez écrire en attendant.", "Microphone unavailable: open Home Assistant over HTTPS (or in the mobile app) to use your voice. You can type in the meantime.")
       );
     }
     const ctx = this._ensureAudioCtx();
@@ -2268,7 +2315,7 @@ class AvatarAssistantCard extends HTMLElement {
   }
 
   _wakeHint() {
-    return this._wakePhrase ? `Dites « ${this._wakePhrase} »` : "Dites le mot d'activation";
+    return this._wakePhrase ? tx(`Dites « ${this._wakePhrase} »`, `Say “${this._wakePhrase}”`) : tx("Dites le mot d'activation", "Say the wake word");
   }
 
   _waitingWake() {
@@ -2297,7 +2344,7 @@ class AvatarAssistantCard extends HTMLElement {
       this._wakeArmed = true;
       this._scheduleWake(0);
     } else if (this._state === "idle") {
-      this._hint.textContent = `Touchez l'orbe pour activer « ${this._wakePhrase || "le mot d'activation"} »`;
+      this._hint.textContent = tx(`Touchez l'orbe pour activer « ${this._wakePhrase || "le mot d'activation"} »`, `Tap the orb to turn on “${this._wakePhrase || "the wake word"}”`);
     }
   }
 
@@ -2375,7 +2422,7 @@ class AvatarAssistantCard extends HTMLElement {
       if (gen !== this._listenGen) return;
       if (this._wakeMissing) {
         this._wakeArmed = false;
-        this._showError("Le pipeline Assist n'a pas de mot d'activation : choisissez-en un dans ses réglages.");
+        this._showError(tx("Le pipeline Assist n'a pas de mot d'activation : choisissez-en un dans ses réglages.", "The voice assistant has no wake word: choose one in its settings."));
         return;
       }
     } else {
@@ -2391,7 +2438,7 @@ class AvatarAssistantCard extends HTMLElement {
     } catch (e) {
       if (gen !== this._listenGen) return;
       this._wakeArmed = false;
-      this._showError(e.name === "NotAllowedError" ? "Accès au micro refusé." : e.message);
+      this._showError(e.name === "NotAllowedError" ? tx("Accès au micro refusé.", "Microphone access denied.") : e.message);
       return;
     }
     if (wake) this._setState("idle", this._wakeHint());
@@ -2467,13 +2514,13 @@ class AvatarAssistantCard extends HTMLElement {
       // Personne n'a parlé après le mot d'activation : retour en veille.
       run.audioEnded = true;
       this._stopAll();
-      this._setState("idle", "Je n'ai rien entendu");
+      this._setState("idle", tx("Je n'ai rien entendu", "I didn't hear anything"));
       this._scheduleWake(1200);
     } else if (ep.t >= 20) {
       // 20 s sans pause : une conversation autour, pas une demande. On n'y répond pas.
       run.audioEnded = true;
       this._stopAll();
-      this._setState("idle", "Trop de bruit, redites-moi");
+      this._setState("idle", tx("Trop de bruit, redites-moi", "Too noisy, please say it again"));
       this._scheduleWake(1200);
     } else if (ep.started && ep.silence >= this._config.silence_seconds) {
       this._endAudioStream();
@@ -2499,7 +2546,7 @@ class AvatarAssistantCard extends HTMLElement {
       const modes = this._micModes || [];
       if ((this._micMode || 0) + 1 < modes.length) {
         this._micMode = (this._micMode || 0) + 1;
-        this._hint.textContent = "Le micro ne capte rien, j'essaie un autre réglage…";
+        this._hint.textContent = tx("Le micro ne capte rien, j'essaie un autre réglage…", "The microphone picks up nothing, trying another setting…");
         this._listen(wake);
         return;
       }
@@ -2508,7 +2555,7 @@ class AvatarAssistantCard extends HTMLElement {
         localStorage.removeItem("jarvis-mic-mode");
       } catch (e) {}
       this._hint.textContent =
-        "⚠ Le micro ne capte rien : vérifiez l'accès au micro de la tablette (ou une autre appli qui l'utilise)";
+        tx("⚠ Le micro ne capte rien : vérifiez l'accès au micro de la tablette (ou une autre appli qui l'utilise)", "⚠ The microphone picks up nothing: check its permission (or another app using it)");
     }, 4000);
   }
 
@@ -2542,9 +2589,9 @@ class AvatarAssistantCard extends HTMLElement {
     clearTimeout(this._micCheck);
     this._micCheck = setTimeout(() => {
       if (this._state !== "listening") return;
-      if (!mic.chunks) this._hint.textContent = "⚠ Le micro n'envoie aucun son";
+      if (!mic.chunks) this._hint.textContent = tx("⚠ Le micro n'envoie aucun son", "⚠ The microphone sends no sound");
       else if (!mic.max) return; // déjà signalé par _silenceCheck
-      else if (mic.peak < 0.003) this._hint.textContent = "⚠ Je n'entends que du silence. Le micro est-il autorisé ?";
+      else if (mic.peak < 0.003) this._hint.textContent = tx("⚠ Je n'entends que du silence. Le micro est-il autorisé ?", "⚠ I only hear silence. Is the microphone allowed?");
     }, 2500);
   }
 
@@ -2567,7 +2614,7 @@ class AvatarAssistantCard extends HTMLElement {
   }
 
   async _startRun(opts) {
-    if (!this._hass) return this._showError("Home Assistant n'est pas encore connecté.");
+    if (!this._hass) return this._showError(tx("Home Assistant n'est pas encore connecté.", "Home Assistant is not connected yet."));
     const run = { handlerId: null, audioEnded: false, played: false, speech: "", unsub: null };
     run.wake = opts.start_stage === "wake_word";
     run.text = opts.input?.text || "";
@@ -2591,7 +2638,7 @@ class AvatarAssistantCard extends HTMLElement {
       };
       if (this._run !== run || run.ended) run.unsub();
     } catch (e) {
-      if (this._run === run) this._showError(e.message || "Impossible de lancer le pipeline Assist.");
+      if (this._run === run) this._showError(e.message || tx("Impossible de lancer le pipeline Assist.", "Could not start the voice assistant."));
     }
   }
 
@@ -2653,7 +2700,7 @@ class AvatarAssistantCard extends HTMLElement {
         if (offline.length) {
           this._cardsOnly(false); // l'avertissement « hors ligne » doit rester lisible
           this._setBubble(
-            `${speech || ""}\n⚠ En réalité, ${offline.join(", ")} ne répond pas (appareil hors ligne) : rien n'a changé.`
+            `${speech || ""}\n⚠ ${tx(`En réalité, ${offline.join(", ")} ne répond pas (appareil hors ligne) : rien n'a changé.`, `Actually, ${offline.join(", ")} is offline: nothing changed.`)}`
           );
         }
         break;
@@ -2683,7 +2730,7 @@ class AvatarAssistantCard extends HTMLElement {
             clearTimeout(this._errTimer);
             this._errTimer = setTimeout(() => {
               if (this._state !== "error") return;
-              this._setState("idle", "Nouvel essai du mot d'activation…");
+              this._setState("idle", tx("Nouvel essai du mot d'activation…", "Trying the wake word again…"));
               this._scheduleWake(0);
             }, this._wakeRetry);
           }
@@ -2691,8 +2738,8 @@ class AvatarAssistantCard extends HTMLElement {
         }
         let text = this._errorText(d);
         if (d.code?.startsWith("stt-") && this._mic) {
-          if (!this._mic.chunks) text = "Le micro n'a envoyé aucun son à Home Assistant.";
-          else if (this._mic.peak < 0.003) text = "Le micro n'a capté que du silence. Vérifiez qu'il est autorisé pour l'app.";
+          if (!this._mic.chunks) text = tx("Le micro n'a envoyé aucun son à Home Assistant.", "The microphone sent no sound to Home Assistant.");
+          else if (this._mic.peak < 0.003) text = tx("Le micro n'a capté que du silence. Vérifiez qu'il est autorisé pour l'app.", "The microphone only picked up silence. Check that the app may use it.");
         }
         this._showError(text);
         break;
@@ -2709,7 +2756,7 @@ class AvatarAssistantCard extends HTMLElement {
       // Son refusé par l'appareil : on garde la réponse pour la rejouer au prochain toucher.
       this._run = null;
       this._blockedUrl = url;
-      this._setState("idle", "🔇 Touchez l'orbe pour entendre la réponse");
+      this._setState("idle", tx("🔇 Touchez l'orbe pour entendre la réponse", "🔇 Tap the orb to hear the answer"));
       this._scheduleWake(1500);
       return;
     }
@@ -2727,13 +2774,13 @@ class AvatarAssistantCard extends HTMLElement {
 
   _errorText(d) {
     const map = {
-      "stt-no-text-recognized": "Je n'ai rien entendu. Réessayez ?",
-      "stt-stream-failed": "Le son n'est pas arrivé jusqu'à Home Assistant.",
-      "intent-failed": "L'agent n'a pas pu répondre.",
-      "tts-failed": "Je n'ai pas pu générer ma voix.",
-      timeout: "Temps écoulé.",
+      "stt-no-text-recognized": tx("Je n'ai rien entendu. Réessayez ?", "I didn't hear anything. Try again?"),
+      "stt-stream-failed": tx("Le son n'est pas arrivé jusqu'à Home Assistant.", "The sound did not reach Home Assistant."),
+      "intent-failed": tx("L'agent n'a pas pu répondre.", "The agent could not answer."),
+      "tts-failed": tx("Je n'ai pas pu générer ma voix.", "I could not generate my voice."),
+      timeout: tx("Temps écoulé.", "Timed out."),
     };
-    return map[d.code] || d.message || "Erreur inconnue.";
+    return map[d.code] || d.message || tx("Erreur inconnue.", "Unknown error.");
   }
 
   _showError(text) {
@@ -2798,7 +2845,7 @@ if (!customElements.get("orb-jarvis-card")) {
   window.customCards.push({
     type: "orb-jarvis-card",
     name: "Orb Jarvis Assistant",
-    description: "Avatar animé qui vous répond à voix haute et pilote la maison via Assist.",
+    description: tx("Avatar animé qui vous répond à voix haute et pilote la maison via Assist.", "Animated orb that answers out loud and controls your home through Assist."),
     preview: true,
   });
   console.info(`%c ORB-JARVIS-CARD %c v${CARD_VERSION} `, "background:#31d0ff;color:#000", "");

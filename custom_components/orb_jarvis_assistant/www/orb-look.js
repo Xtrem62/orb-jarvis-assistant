@@ -13,6 +13,10 @@ const AWAY = 1200; // détourner le regard aussi longtemps réarme tout de suite
 // quelqu'un assis devant l'écran ne doit pas le réveiller sans arrêt.
 const REST = [3000, 10000, 30000, 60000];
 
+// Textes : français si Home Assistant est en français, anglais sinon.
+const tx = (fr, en) =>
+  String(window.orbJarvisLang || document.documentElement.lang || navigator.language || "en").startsWith("fr") ? fr : en;
+
 // Visage assez proche et tourné vers l'écran : le nez reste au milieu des yeux.
 function facing(det, width, height) {
   const k = det.keypoints || [];
@@ -111,12 +115,12 @@ class Regard {
     this.starting = true;
     let step = "chargement";
     try {
-      this.note("👁 Caméra : chargement…");
+      this.note(tx("👁 Caméra : chargement…", "👁 Camera: loading…"));
       this.log("démarrage");
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("caméra non accessible sur cette page");
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error(tx("caméra non accessible sur cette page", "camera not available on this page"));
       this.detector = await loadDetector(c);
       step = "autorisation";
-      this.note("👁 Caméra : autorisation…");
+      this.note(tx("👁 Caméra : autorisation…", "👁 Camera: permission…"));
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 8 } },
@@ -134,7 +138,7 @@ class Regard {
       await this.video.play();
       this.stats = { images: 0, visages: 0, face: 0, ms: 0 };
       this.loop = setInterval(() => this.look(), PERIOD);
-      this.note("👁 Caméra prête : regardez-moi");
+      this.note(tx("👁 Caméra prête : regardez-moi", "👁 Camera ready: look at me"));
       this.log(`caméra prête ${this.video.videoWidth}x${this.video.videoHeight}`);
       clearTimeout(this.report);
       this.report = setTimeout(() => {
@@ -149,7 +153,7 @@ class Regard {
       this.stop();
       this.retryAt = Date.now() + (e.name === "NotAllowedError" ? 120000 : 60000);
       this.log(`échec (${step}) ${e.name} : ${e.message}`);
-      this.note(e.name === "NotAllowedError" ? "👁 Accès à la caméra refusé" : `👁 Regard indisponible : ${e.message || e.name}`);
+      this.note(e.name === "NotAllowedError" ? tx("👁 Accès à la caméra refusé", "👁 Camera access denied") : `👁 ${tx("Regard indisponible :", "Look-to-wake unavailable:")} ${e.message || e.name}`);
     } finally {
       this.starting = false;
     }

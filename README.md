@@ -4,6 +4,8 @@ Un assistant vocal animé pour Home Assistant : une orbe qui écoute, répond à
 maison et montre des cartes (météo, appareils, capteurs, caméras, piles, alarme).
 *An animated voice assistant for Home Assistant. [English below](#english).*
 
+![L'orbe avec l'heure, l'état de la maison et la carte météo](docs/orb-fr.jpg)
+
 > Version de test. Demande Home Assistant 2026.12 ou plus récent.
 
 ## Installer
@@ -43,18 +45,29 @@ data:
 - Ce que vous dites est envoyé aux services choisis dans votre assistant vocal.
 - Reconnaître un visage n'est **pas** une sécurité : n'ouvrez rien et ne désarmez rien avec.
 
-## Limites
+## Langues
 
-L'écran de l'assistant et la reconnaissance des questions (cartes) sont en français pour l'instant.
+Français et anglais, selon la langue de votre profil Home Assistant. Les cartes école (Pronote) sont prévues
+pour la France.
 
 ## English
+
+![The orb with the time, the state of the home and the weather card](docs/orb-en.jpg)
+
+An orb that listens, answers out loud, controls your home and shows cards (weather, devices, sensors, cameras,
+batteries, alarm). Test version, needs Home Assistant 2026.12 or newer.
 
 1. HACS → ⋮ → **Custom repositories**: `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Integration**.
 2. Download **Orb Jarvis Assistant** and restart Home Assistant.
 3. **Settings → Devices & services → Add integration → Orb Jarvis Assistant**, then reload the page.
 
 You need a voice assistant (speech-to-text, an agent, a voice), devices exposed to it, and `https` or the
-companion app for the microphone. The settings are in English; the assistant's own screen is still in French.
-Face recognition runs on the device and is not a security feature.
+companion app for the microphone. For smart answers, the agent is an AI (OpenAI, Google, Ollama…) with **your own**
+account and “Control Home Assistant: Assist” turned on: the integration gives it its instructions and tools.
+The screen follows the language of your Home Assistant profile (English or French).
+
+To make it speak: action `orb_jarvis_assistant.announce` with a `message`.
+
+Face recognition runs on the device, keeps no photo and is not a security feature.
 
 This project is not affiliated with Marvel, Disney or Home Assistant. MIT licence.
