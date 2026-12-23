@@ -1,0 +1,93 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Orb Jarvis Assistant",
+        "description": "Tout pourra être changé plus tard.",
+        "data": {
+          "name": "Nom",
+          "pipeline_id": "Assistant vocal",
+          "wake_word": "Réveil par mot",
+          "weather_entity": "Météo",
+          "alarm_entity": "Alarme",
+          "speaker_entity": "Enceinte pour les réponses"
+        },
+        "data_description": {
+          "name": "Nom affiché à l'écran et dans la barre latérale.",
+          "pipeline_id": "C'est lui qui répond et agit. Vide : l'assistant préféré.",
+          "wake_word": "Demande un moteur de mot d'activation (openWakeWord) dans l'assistant vocal.",
+          "speaker_entity": "Vide : c'est l'appareil qui affiche la page qui parle."
+        }
+      }
+    },
+    "error": {
+      "empty_name": "Indiquez un nom",
+      "not_a_mapping": "Écrivez des lignes clé : valeur"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Réglages",
+        "description": "Rechargez la page après avoir enregistré.",
+        "data": {
+          "name": "Nom",
+          "pipeline_id": "Assistant vocal",
+          "wake_word": "Réveil par mot",
+          "weather_entity": "Météo",
+          "alarm_entity": "Alarme",
+          "speaker_entity": "Enceinte pour les réponses",
+          "greeting": "Message d'accueil",
+          "calendars": "Agendas",
+          "look_to_wake": "Réveil par le regard (secondes)",
+          "faces": "Reconnaître les visages",
+          "agent_prompt": "Donner les consignes à l'IA",
+          "sidebar": "Page dans la barre latérale",
+          "advanced": "Options avancées de la carte"
+        },
+        "data_description": {
+          "name": "Nom affiché à l'écran et dans la barre latérale.",
+          "pipeline_id": "C'est lui qui répond et agit. Vide : l'assistant préféré.",
+          "wake_word": "Demande un moteur de mot d'activation (openWakeWord) dans l'assistant vocal.",
+          "speaker_entity": "Vide : c'est l'appareil qui affiche la page qui parle.",
+          "calendars": "Vide : tous.",
+          "look_to_wake": "0 : non. Sinon la caméra avant reste allumée tant que la page est affichée. Les images ne quittent pas l'appareil.",
+          "faces": "Les visages s'apprennent avec le bouton 👤. Demande le réveil par le regard.",
+          "agent_prompt": "Réponses courtes à l'oral et nom de la personne reconnue.",
+          "advanced": "Toute option de la carte, sous la forme clé : valeur."
+        }
+      }
+    },
+    "error": {
+      "empty_name": "Indiquez un nom",
+      "not_a_mapping": "Écrivez des lignes clé : valeur"
+    }
+  },
+  "entity": {
+    "text": {
+      "announcement": {
+        "name": "Orb Jarvis annonce"
+      },
+      "person": {
+        "name": "Orb Jarvis personne qui parle"
+      }
+    },
+    "switch": {
+      "speaking": {
+        "name": "Orb Jarvis parle"
+      }
+    }
+  },
+  "services": {
+    "announce": {
+      "name": "Annoncer",
+      "description": "Dit un message sur les écrans ouverts.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "Texte à dire, 240 caractères au plus."
+        }
+      }
+    }
+  }
+}

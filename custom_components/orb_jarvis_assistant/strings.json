@@ -1,0 +1,93 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Orb Jarvis Assistant",
+        "description": "Everything can be changed later.",
+        "data": {
+          "name": "Name",
+          "pipeline_id": "Voice assistant",
+          "wake_word": "Wake word",
+          "weather_entity": "Weather",
+          "alarm_entity": "Alarm",
+          "speaker_entity": "Speaker for replies"
+        },
+        "data_description": {
+          "name": "Name shown on the screen and in the sidebar.",
+          "pipeline_id": "Its agent answers and acts. Empty: the preferred assistant.",
+          "wake_word": "Needs a wake word engine (openWakeWord) in the voice assistant.",
+          "speaker_entity": "Empty: the device showing the page speaks."
+        }
+      }
+    },
+    "error": {
+      "empty_name": "Enter a name",
+      "not_a_mapping": "Use key: value lines"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "Reload the page after saving.",
+        "data": {
+          "name": "Name",
+          "pipeline_id": "Voice assistant",
+          "wake_word": "Wake word",
+          "weather_entity": "Weather",
+          "alarm_entity": "Alarm",
+          "speaker_entity": "Speaker for replies",
+          "greeting": "Greeting",
+          "calendars": "Calendars",
+          "look_to_wake": "Wake by looking (seconds)",
+          "faces": "Recognise faces",
+          "agent_prompt": "Give instructions to the AI",
+          "sidebar": "Page in the sidebar",
+          "advanced": "Advanced card options"
+        },
+        "data_description": {
+          "name": "Name shown on the screen and in the sidebar.",
+          "pipeline_id": "Its agent answers and acts. Empty: the preferred assistant.",
+          "wake_word": "Needs a wake word engine (openWakeWord) in the voice assistant.",
+          "speaker_entity": "Empty: the device showing the page speaks.",
+          "calendars": "Empty: all of them.",
+          "look_to_wake": "0: off. Otherwise the front camera stays on while the page is shown. Images never leave the device.",
+          "faces": "Teach faces with the 👤 button. Needs wake by looking.",
+          "agent_prompt": "Short spoken answers and the name of the person recognised.",
+          "advanced": "Any option of the card, as key: value."
+        }
+      }
+    },
+    "error": {
+      "empty_name": "Enter a name",
+      "not_a_mapping": "Use key: value lines"
+    }
+  },
+  "entity": {
+    "text": {
+      "announcement": {
+        "name": "Orb Jarvis announcement"
+      },
+      "person": {
+        "name": "Orb Jarvis person speaking"
+      }
+    },
+    "switch": {
+      "speaking": {
+        "name": "Orb Jarvis speaking"
+      }
+    }
+  },
+  "services": {
+    "announce": {
+      "name": "Announce",
+      "description": "Says a message on the open screens.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "Text to say, 240 characters at most."
+        }
+      }
+    }
+  }
+}
