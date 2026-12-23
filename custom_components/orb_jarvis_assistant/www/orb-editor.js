@@ -1,7 +1,7 @@
 // Complément de orb-jarvis-card : page de réglages (bouton « Modifier » de la carte).
 // S'appuie sur le formulaire de Home Assistant (ha-form) : listes d'appareils, de pièces, etc.
 // Seuls les réglages différents des valeurs par défaut sont écrits dans la carte.
-const REGLAGES_VERSION = "1.0.0";
+const REGLAGES_VERSION = "1.1.0";
 const TAG = "orb-jarvis-editor";
 
 const DEFAULTS = {
@@ -114,6 +114,7 @@ const CHOICES = {
   gold: ["Or", "Gold"], rose: ["Rose", "Rose"], violet: ["Violet", "Violet"], white: ["Blanc", "White"],
   orb: ["Orbe", "Orb"], crystal: ["Cristal", "Crystal"], ring: ["Anneau", "Ring"], flower: ["Fleur", "Flower"],
   off: ["Aucune", "None"], auto: ["Automatique", "Automatic"], christmas: ["Noël", "Christmas"], halloween: ["Halloween", "Halloween"],
+  valentine: ["Saint-Valentin", "Valentine's Day"], newyear: ["Nouvel An", "New Year"],
 };
 const DAYS = {
   mon: ["Lundi", "Monday"],
@@ -191,7 +192,7 @@ function schema(t) {
     section("sec_style", "mdi:palette", [
       pick("theme", ["classic", "ocean", "forest", "ember", "gold", "rose", "violet", "white"]),
       pick("shape", ["orb", "crystal", "ring", "flower"]),
-      pick("season", ["off", "auto", "christmas", "halloween"]),
+      pick("season", ["off", "auto", "christmas", "newyear", "valentine", "halloween"]),
       grid([time("night_from"), time("night_until")]),
       num("night_volume", 5, 100, 5),
     ]),

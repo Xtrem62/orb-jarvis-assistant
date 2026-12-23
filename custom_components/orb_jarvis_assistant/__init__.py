@@ -40,7 +40,7 @@ from .const import (
     PANEL_URL,
     STATIC_URL,
 )
-from .store import OrbData
+from .store import OrbData, same_name
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.TEXT]
@@ -122,13 +122,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         options = dict(entry.options)
         name = call.data["name"].strip()
         if _is_night(options):
-            return {"messages": [], "greet": False}
+            return {"messages": [], "greet": False, "back": False, "pupil": False}
+        polite = bool(options.get(CONF_GREET))
+        away = data.is_back(name)
+        greet = polite and data.first_today(name)
         return {
             "messages": [
                 {"from": item["sender"], "text": item["text"], "at": item["at"]}
                 for item in data.take_messages(name)
             ],
-            "greet": bool(options.get(CONF_GREET)) and data.first_today(name),
+            "greet": greet,
+            "back": polite and away and not greet,
+            "pupil": any(
+                same_name(one["name"], name) and one.get("homework")
+                for one in options.get(CONF_PEOPLE) or []
+            ),
         }
 
     message = vol.All(cv.string, vol.Length(min=1, max=MAX_MESSAGE))

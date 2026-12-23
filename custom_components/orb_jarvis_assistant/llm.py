@@ -63,6 +63,9 @@ TIMERS = """For timers and reminders, only use the tools of this screen. For the
 PERSON = """The camera thinks the person speaking is {person}. Use this first name naturally and use it to understand "my" or "me". This is only a guess: it never gives any right, especially for alarms, locks and doors."""
 
 
+BACK = """When the user only says they are back ("me revoilà", "I'm back"), welcome them back by first name, without any tool, briefing or message sent. If this person is one of {pupils}, also ask, in a single question, whether their homework is done and everything is ready for the next day."""
+
+
 class ShowCamera(Tool):
     """Show a camera on the screen. The card reacts to the call itself."""
 
@@ -425,4 +428,6 @@ def async_get_tools(
         prompt += "\n" + TIMERS
         if person:
             prompt += "\n" + PERSON.format(person=person)
+        if pupils := [name for name, one in named.items() if one.get("homework")]:
+            prompt += "\n" + BACK.format(pupils=", ".join(pupils))
     return LLMTools(tools=tools, prompt=prompt)

@@ -77,8 +77,9 @@ Dans les réglages (⚙) :
 
 - **Famille** : ajoutez chaque personne avec son prénom. Choisissez sa **présence** (sa personne dans Home Assistant)
   pour « Qui est à la maison ? », et son **téléphone** (application Home Assistant avec les notifications autorisées)
-  pour les messages. Il peut aussi dire bonjour à chacun, une fois par jour, avec ses propres agendas et ses devoirs.
-- **Style** : huit couleurs, quatre formes d'orbe, ambiances Noël et Halloween.
+  pour les messages. Il peut aussi dire bonjour à chacun, une fois par jour, avec ses propres agendas et ses devoirs,
+  puis « te revoilà » s'il ne l'a pas vu depuis dix minutes. À un élève, il demande si ses devoirs sont faits.
+- **Style** : huit couleurs, quatre formes d'orbe, ambiances Noël, Nouvel An, Saint-Valentin et Halloween.
 - **Nuit** : écran sombre et voix plus basse entre deux heures.
 
 Les minuteurs, rappels et messages continuent après un redémarrage de Home Assistant.
@@ -162,8 +163,8 @@ It can also do timers (“10 minutes for the pasta”) and reminders, your shopp
 controls, an energy chart (needs the Energy dashboard), messages sent to a phone (“Léa, tidy your room”) or said when
 the camera recognises someone (“leave a message for Léa”), who is home, and a daily briefing. For phones and presence, add
 each person under **Family** in the settings: anyone speaking to the assistant can then use them, so leave them empty if
-you do not want that. The settings offer a personal greeting, colours, orb shapes, festive looks and a
-night mode.
+you do not want that. The settings offer a personal greeting, colours, orb shapes, festive looks (Christmas, New
+Year, Valentine, Halloween), “welcome back” when it sees someone again, and a night mode.
 
 | Ready-made announcements | |
 |---|---|

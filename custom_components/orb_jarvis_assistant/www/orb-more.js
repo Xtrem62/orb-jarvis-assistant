@@ -1,6 +1,6 @@
 // Complément de orb-jarvis-card : minuteurs, liste de courses, musique, énergie, messages de la
 // famille, bonjour personnalisé, thèmes, ambiances, mode nuit et page de diagnostic 🩺.
-const MORE_VERSION = "1.2.0";
+const MORE_VERSION = "1.3.0";
 const DOMAIN = "orb_jarvis_assistant";
 
 const tx = (fr, en) =>
@@ -20,7 +20,12 @@ const THEMES = {
   white: ["#cfd8e6", "#ffffff", "#9fb4d6", "#e9eef7"],
   christmas: ["#1fc56a", "#ffe08a", "#ff5a5f", "#ff4d5a"],
   halloween: ["#ff7a18", "#8bff3d", "#a03cff", "#ffb01f"],
+  valentine: ["#ff3d6e", "#ffa3c4", "#d13cff", "#ff6b8f"],
+  newyear: ["#ff9a2e", "#ffe9a8", "#5b8cff", "#ffb347"],
 };
+// Fêtes : premier et dernier jour (mois × 100 + jour ; un début après la fin passe le 1er janvier)
+const SEASONS = { christmas: [1201, 1226], newyear: [1231, 102], valentine: [210, 214], halloween: [1024, 1031] };
+const PARTY = ["#ffd76a", "#ff5a8a", "#5cc8ff", "#8ef0a8", "#c79bff", "#fff3c4"];
 const SHAPES = { orb: 0, crystal: 1, ring: 2, flower: 3 };
 const VARS = ["--avatar-color", "--avatar-listen-color", "--avatar-think-color", "--avatar-speak-color"];
 
@@ -81,6 +86,11 @@ const CSS = `
   .season { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
   .season span { position: absolute; top: -8%; animation: snow linear infinite; color: #fff; opacity: .7; }
   .season.halloween span { top: auto; left: -12%; animation-name: bat; }
+  .season.valentine span { top: auto; bottom: -10%; animation-name: heart; }
+  .season.newyear .conf { width: 6px; height: 11px; border-radius: 1px; background: currentColor; }
+  .season.newyear .fire { width: 4px; height: 4px; border-radius: 50%; animation: fire 4s ease-out infinite; }
+  @keyframes heart { 25% { transform: translate(3vw, -31vh) rotate(12deg); } 50% { transform: translate(-2vw, -62vh) rotate(-12deg); } 75% { transform: translate(3vw, -93vh) rotate(12deg); } to { transform: translate(0, -125vh); } }
+  @keyframes fire { 0% { opacity: 0; transform: scale(.05); } 6% { opacity: 1; } 35% { opacity: .9; transform: scale(1); } 60%, to { opacity: 0; transform: translateY(24px) scale(1.12); } }
   @keyframes snow { to { transform: translate(6vw, 125vh) rotate(200deg); } }
   @keyframes bat { 25% { transform: translate(35vw, -8vh); } 50% { transform: translate(65vw, 5vh); } to { transform: translate(135vw, -10vh); } }
   .dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s; z-index: 5; }
@@ -168,7 +178,7 @@ class More {
   config() {
     const c = this.card._config;
     const season = this.season(c.season);
-    // Une couleur choisie passe avant celles de la fête (la neige ou les chauves-souris restent).
+    // Une couleur choisie passe avant celles de la fête (la neige, les cœurs… restent).
     const colors = THEMES[c.theme] || (!c.color && THEMES[season]) || [];
     VARS.forEach((v, i) => {
       const color = (!i && c.color) || colors[i];
@@ -187,24 +197,48 @@ class More {
   }
 
   season(wanted, now = new Date()) {
-    if (wanted !== "auto") return wanted === "christmas" || wanted === "halloween" ? wanted : "";
+    if (wanted !== "auto") return SEASONS[wanted] ? wanted : "";
     const day = (now.getMonth() + 1) * 100 + now.getDate();
-    return day >= 1201 && day <= 1226 ? "christmas" : day >= 1024 && day <= 1031 ? "halloween" : "";
+    const on = ([a, b]) => (a <= b ? day >= a && day <= b : day >= a || day <= b);
+    return Object.keys(SEASONS).find((k) => on(SEASONS[k])) || "";
   }
 
   decor(season) {
     const box = make("div", `season ${season}`);
     box.setAttribute("aria-hidden", "true");
-    const snow = season === "christmas";
-    for (let i = 0; i < (snow ? 26 : 6); i++) {
-      const s = make("span", "", snow ? "❄" : "🦇");
+    const [count, signs, size, more, time] = {
+      christmas: [26, ["❄"], 8, 14, 12],
+      halloween: [6, ["🦇"], 18, 16, 14],
+      valentine: [16, ["❤", "♥", "💕"], 12, 18, 14],
+      newyear: [22, [""], 8, 0, 9],
+    }[season];
+    for (let i = 0; i < count; i++) {
+      const s = make("span", season === "newyear" ? "conf" : "", signs[i % signs.length]);
       const r = Math.random();
-      if (snow) s.style.left = `${Math.random() * 100}%`;
-      else s.style.top = `${10 + Math.random() * 70}%`;
-      s.style.fontSize = `${snow ? 8 + r * 14 : 18 + r * 16}px`;
-      s.style.animationDuration = `${snow ? 12 + r * 14 : 14 + r * 12}s`;
+      if (season === "halloween") s.style.top = `${10 + Math.random() * 70}%`;
+      else s.style.left = `${Math.random() * 100}%`;
+      if (season === "valentine") s.style.color = ["#ff4d7d", "#ff8fb8", "#ff3355"][i % 3];
+      if (season === "newyear") s.style.color = PARTY[i % PARTY.length];
+      s.style.fontSize = `${size + r * more}px`;
+      s.style.animationDuration = `${time + r * 14}s`;
       s.style.animationDelay = `${-Math.random() * 26}s`;
       box.append(s);
+    }
+    if (season === "newyear") {
+      // Feux d'artifice : un point dont les ombres forment les étincelles.
+      for (let i = 0; i < 6; i++) {
+        const s = make("span", "fire");
+        const color = PARTY[i];
+        s.style.left = `${[14, 82, 30, 68, 8, 90][i]}%`;
+        s.style.top = `${[18, 14, 34, 38, 52, 46][i]}%`;
+        s.style.boxShadow = Array.from({ length: 30 }, (_, n) => {
+          const far = n < 18 ? 68 : 38;
+          const a = (n / (n < 18 ? 18 : 12)) * 2 * Math.PI;
+          return `${Math.round(Math.cos(a) * far)}px ${Math.round(Math.sin(a) * far)}px 0 ${n % 3 ? color : "#fff"}`;
+        }).join(",");
+        s.style.animationDelay = `${-i * 0.67}s`;
+        box.append(s);
+      }
     }
     return box;
   }
@@ -366,6 +400,12 @@ class More {
     this.card._widgets.toggleAttribute("data-brief", !!run.brief);
     if (run.brief) this.showBriefing(run);
     if (run.people) this.showPeople(run.people);
+    // « Te revoilà » : tous les devoirs à faire, pas seulement ceux de demain
+    if (this.back && text === this.back.text) {
+      const kid = this.card._pronote(this.back.name);
+      if (kid) this.card._showHomework(kid, "", [], this.card._config.school_seconds);
+      this.back = null;
+    }
     if (!run.devShown && this.asksOn(text)) this.showOn(run);
   }
 
@@ -693,7 +733,7 @@ class More {
   }
 
   // ---------- Famille ----------
-  // Un visage vient d'être reconnu : messages en attente, puis bonjour du jour.
+  // Un visage vient d'être reconnu : messages en attente, puis bonjour du jour, ou « te revoilà » les fois suivantes.
   async seen(name) {
     this.waiting = name;
     if (this.meeting) return;
@@ -722,7 +762,7 @@ class More {
       service_data: { name },
       return_response: true,
     });
-    const { messages = [], greet } = res.response || {};
+    const { messages = [], greet, back, pupil } = res.response || {};
     const card = this.card;
     if (messages.length) {
       card._annQueue = card._annQueue || [];
@@ -733,10 +773,22 @@ class More {
       this.showMessages(name, messages);
       card._pumpAnnounce();
     }
-    if (!greet) return;
+    if (back && !pupil) {
+      (card._annQueue ||= []).push(tx(`Te revoilà, ${name}.`, `Welcome back, ${name}.`));
+      card._pumpAnnounce();
+      return;
+    }
+    if (!greet && !back) return;
     for (let i = 0; i < 120 && (card._announcing || card._annQueue?.length || card._state !== "idle"); i++) await wait(1000);
     if (!card.isConnected || card._state !== "idle") return;
     card._conversationId = null; // une nouvelle personne ne continue pas la discussion d'avant
+    if (back) {
+      // L'IA a la consigne (llm.py, BACK) : elle demande si les devoirs sont faits, puis écoute la réponse.
+      const text = tx(`Me revoilà, c'est ${name}.`, `I'm back, this is ${name}.`);
+      this.back = { name, text };
+      card._ask(text);
+      return;
+    }
     card._ask(tx(`Bonjour, c'est ${name}. Dis-moi bonjour et fais mon point du jour.`, `Hello, this is ${name}. Greet me and give me my briefing.`));
   }
 

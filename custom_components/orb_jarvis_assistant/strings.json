@@ -69,7 +69,7 @@
               "people": "People"
             },
             "data_description": {
-              "greet_people": "The first time a face is recognised in the day, with their briefing. Uses the AI.",
+              "greet_people": "The first time a face is recognised in the day, with their briefing. Then “welcome back” after ten minutes away; a person with homework is also asked if it is done. Uses the AI.",
               "people": "The same first name as the face you taught. Presence: ask who is home. Phone: messages sent as notifications. Anyone speaking to the assistant can ask."
             }
           },
@@ -81,7 +81,7 @@
               "season": "Festive look"
             },
             "data_description": {
-              "season": "Automatic: Halloween from 24 to 31 October, Christmas from 1 to 26 December."
+              "season": "Automatic: Valentine from 10 to 14 February, Halloween from 24 to 31 October, Christmas from 1 to 26 December, New Year from 31 December to 2 January."
             }
           },
           "night": {
@@ -216,6 +216,8 @@
         "off": "None",
         "auto": "Automatic",
         "christmas": "Christmas",
+        "newyear": "New Year",
+        "valentine": "Valentine's Day",
         "halloween": "Halloween"
       }
     }

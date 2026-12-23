@@ -69,7 +69,7 @@
               "people": "Personnes"
             },
             "data_description": {
-              "greet_people": "La première fois de la journée qu'un visage est reconnu, avec son point du jour. Utilise l'IA.",
+              "greet_people": "La première fois de la journée qu'un visage est reconnu, avec son point du jour. Ensuite « te revoilà » après dix minutes d'absence, et une question sur les devoirs pour un élève. Utilise l'IA.",
               "people": "Le même prénom que le visage appris. Présence : pour demander qui est à la maison. Téléphone : pour recevoir les messages en notification. Toute personne qui parle à l'assistant peut le demander."
             }
           },
@@ -81,7 +81,7 @@
               "season": "Ambiance de fête"
             },
             "data_description": {
-              "season": "Automatique : Halloween du 24 au 31 octobre, Noël du 1er au 26 décembre."
+              "season": "Automatique : Saint-Valentin du 10 au 14 février, Halloween du 24 au 31 octobre, Noël du 1er au 26 décembre, Nouvel An du 31 décembre au 2 janvier."
             }
           },
           "night": {
@@ -216,6 +216,8 @@
         "off": "Aucune",
         "auto": "Automatique",
         "christmas": "Noël",
+        "newyear": "Nouvel An",
+        "valentine": "Saint-Valentin",
         "halloween": "Halloween"
       }
     }

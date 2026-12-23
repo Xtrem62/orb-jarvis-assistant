@@ -100,7 +100,8 @@ GROUPS: dict[str, dict[vol.Marker, Any]] = {
             "shape", ["orb", "crystal", "ring", "flower"]
         ),
         vol.Required("season", default="off"): _choice(
-            "season", ["off", "auto", "christmas", "halloween"]
+            "season",
+            ["off", "auto", "christmas", "newyear", "valentine", "halloween"],
         ),
     },
     "night": {

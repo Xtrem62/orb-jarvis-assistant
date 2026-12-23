@@ -20,6 +20,8 @@ RINGING = timedelta(seconds=60)
 # Home Assistant was off when it ended: a late timer is useless, a reminder is not.
 LATE_TIMER = timedelta(minutes=10)
 LATE_REMINDER = timedelta(hours=12)
+# Seen again after this long: "welcome back".
+AWAY = timedelta(minutes=10)
 
 
 class Timer(TypedDict):
@@ -56,6 +58,7 @@ class OrbData:
         self.finished: list[Timer] = []
         self.messages: list[Message] = []
         self.greeted: dict[str, str] = {}
+        self._last_seen: dict[str, datetime] = {}
         self._store: Store[dict[str, Any]] = Store(hass, 1, DOMAIN)
         self._unsub: dict[str, CALLBACK_TYPE] = {}
         self._lock = asyncio.Lock()
@@ -203,6 +206,14 @@ class OrbData:
         } | {name.casefold(): today}
         self._changed()
         return True
+
+    @callback
+    def is_back(self, name: str) -> bool:
+        """Return True when someone was not seen for a while."""
+        now = dt_util.utcnow()
+        last = self._last_seen.get(name.casefold())
+        self._last_seen[name.casefold()] = now
+        return last is None or now - last >= AWAY
 
     # Announcements
 
