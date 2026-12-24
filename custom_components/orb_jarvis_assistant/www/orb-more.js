@@ -1,6 +1,6 @@
 // Complément de orb-jarvis-card : minuteurs, liste de courses, musique, énergie, messages de la
 // famille, bonjour personnalisé, thèmes, ambiances, mode nuit et page de diagnostic 🩺.
-const MORE_VERSION = "1.3.0";
+const MORE_VERSION = "1.4.0";
 const DOMAIN = "orb_jarvis_assistant";
 
 const tx = (fr, en) =>
@@ -97,8 +97,12 @@ const CSS = `
   .wrap[data-night] ~ .dim { opacity: .7; }
   .wrap[data-night]:not([data-state="idle"]) ~ .dim, .wrap[data-night]:has(.widgets > *, .tm.ring) ~ .dim { opacity: .3; transition-duration: .3s; }
   .wrap[data-alarm] ~ .dim { opacity: 0 !important; }
-  .diag-btn { position: fixed; top: 12px; right: calc(12px + var(--n, 0) * 52px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: #ffffff14; font-size: 20px; opacity: .6; z-index: 10; cursor: pointer; }
-  @media (orientation: portrait) { .diag-btn { right: 12px; top: calc(12px + var(--n, 0) * 50px); } }
+  .diag-btn { position: fixed; top: calc(12px + var(--bar, 0px)); right: calc(12px + var(--n, 0) * 52px); width: 44px; height: 44px; border-radius: 50%; border: 0; background: #ffffff14; font-size: 20px; opacity: .6; z-index: 10; cursor: pointer; }
+  @media (orientation: portrait) { .diag-btn { right: 12px; top: calc(12px + var(--bar, 0px) + var(--n, 0) * 50px); } }
+  .set-btn { position: fixed; top: calc(16px + var(--bar, 0px)); right: calc(16px + var(--n, 0) * 52px); width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%;
+    background: none; color: var(--primary-text-color, #e8eaf0); --mdc-icon-size: 20px; opacity: .3; z-index: 10; cursor: pointer; transition: opacity .2s; }
+  @media (orientation: portrait) { .set-btn { right: 16px; top: calc(12px + var(--bar, 0px) + var(--n, 0) * 50px); } }
+  .set-btn:is(:hover, :focus-visible, :active) { opacity: .9; }
   .row .on-i { --mdc-icon-size: 22px; color: #ffd257; flex: none; }
   .pn-h .on-i { --mdc-icon-size: 32px; color: #ffd257; flex: none; }
   .pn.ok .pn-h .on-i { color: #3ddc84; }
@@ -324,6 +328,10 @@ class More {
 
   everyHalfSecond() {
     this.button(); // le bouton 👤 peut arriver plus tard : on se range à la suite
+    this.gear();
+    // Les boutons restent sous la barre de Home Assistant, sinon ils cachent son crayon.
+    const bar = !this.card._config.fullscreen ? 0 : Math.max(0, Math.min(120, Math.round(this.card.getBoundingClientRect().top)));
+    if (bar !== this.bar) this.card.style.setProperty("--bar", `${(this.bar = bar)}px`);
     for (const [t, el] of this.rows || []) {
       el.textContent =
         t.kind === "timer"
@@ -830,6 +838,56 @@ class More {
       c.shadowRoot.append(this.btn);
     }
     this.btn.style.setProperty("--n", c._visages ? 1 : 0); // à la suite du bouton 👤
+  }
+
+  // Roue crantée : ouvre la fiche de réglages de la carte, même si Kiosk Mode cache le menu.
+  // Seulement sur une page pleine (page de la barre latérale ou vue panneau), et pour un administrateur.
+  gear() {
+    const c = this.card;
+    const view = c._config.fullscreen && c._config.settings_button !== false && this.hass?.user?.is_admin && (this.sidebar() || this.view());
+    if (!view) {
+      this.set?.remove();
+      this.set = null;
+      return;
+    }
+    this.set?.style.setProperty("--n", (c._visages ? 1 : 0) + (this.btn ? 1 : 0)); // toujours le dernier bouton
+    if (this.set) return;
+    this.set = make("button", "set-btn");
+    this.set.setAttribute("aria-label", tx("Réglages", "Settings"));
+    const icon = make("ha-icon");
+    icon.setAttribute("icon", "mdi:cog");
+    this.set.append(icon);
+    this.set.onclick = () => this.openSettings();
+    c.shadowRoot.append(this.set);
+    this.gear();
+  }
+
+  // La vue du tableau de bord qui contient la carte (null dans l'aperçu de l'éditeur).
+  view() {
+    let panel = false;
+    for (let e = this.card; e; e = e.parentNode || e.host) {
+      if (e.localName === "hui-panel-view") panel = true;
+      if (e.localName === "hui-view") return panel ? e : null;
+    }
+    return null;
+  }
+
+  // Page ouverte depuis la barre latérale : elle se règle dans l'intégration.
+  sidebar() {
+    return this.card.parentNode?.localName === "orb-jarvis-panel";
+  }
+
+  openSettings() {
+    if (this.sidebar()) {
+      history.pushState(null, "", `/config/integrations/integration/${DOMAIN}`);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
+    const view = this.view();
+    const cards = view?.lovelace?.config?.views?.[view.index]?.cards || [];
+    const n = cards.findIndex((k) => k.type === "custom:orb-jarvis-card");
+    if (n < 0) return;
+    view.dispatchEvent(new CustomEvent("ll-edit-card", { detail: { path: [view.index, n] }, bubbles: true, composed: true }));
   }
 
   openDiag() {

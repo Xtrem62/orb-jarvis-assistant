@@ -40,7 +40,7 @@ L'orbe est le visage et la voix ; c'est l'assistant vocal de Home Assistant qui 
 3. Rechargez la page : il est dans la barre latérale.
 4. Touchez l'orbe et autorisez le micro, puis demandez « Quel temps fait-il ? ».
 
-Le bouton ⚙ de l'intégration permet de tout changer. Vous pouvez aussi poser la carte
+Pour tout changer, touchez la petite roue ⚙ en haut à droite de Jarvis (visible pour les administrateurs), puis la roue ⚙ de l'intégration. Vous pouvez aussi poser la carte
 **Orb Jarvis Assistant** sur vos tableaux de bord : elle a sa propre page de réglages.
 
 ### 4. En plus, si vous voulez
@@ -154,6 +154,7 @@ An orb that listens, answers out loud, controls your home and shows cards. Test 
 2. **Install.** [![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xtrem62&repository=orb-jarvis-assistant&category=integration) Or **Settings → Marketplace → Add from a link** (the new name of HACS), `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Integration**. The first time, you are asked to connect a free GitHub account. Install, then restart.
    Without the Marketplace, copy `custom_components/orb_jarvis_assistant` into `config/custom_components` and restart.
 3. **Add it.** [![Ajouter](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=orb_jarvis_assistant) Reload the page: it is in the sidebar. Tap the orb and allow the microphone.
+   To change anything, administrators can tap the small ⚙ at the top right, then the ⚙ of the integration.
 
 The microphone needs `https` or the companion app. Optional: wake word (openWakeWord), wake by looking, face
 recognition (👤 button). In full screen, administrators can tap 🩺 to check the microphone, voice, AI and camera.

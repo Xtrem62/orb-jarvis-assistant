@@ -5,7 +5,7 @@
 // si le compte est administrateur, sinon propre au compte.
 // Le prénom reconnu est écrit dans l'entité PERSON pendant l'échange, puis effacé.
 // À ne pas utiliser pour la sécurité : une photo peut tromper la caméra.
-const VISAGES_VERSION = "1.1.0";
+const VISAGES_VERSION = "1.1.1";
 const FACE_LIB = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15";
 const STORE = "jarvis_visages";
 const PERSON = "text.orb_jarvis_assistant_person"; // option person_entity
@@ -216,7 +216,7 @@ class Visages {
     b.setAttribute("aria-label", tx("Apprendre un visage", "Teach a face"));
     b.style.cssText =
       `position:${this.card.hasAttribute("fullscreen") ? "fixed" : "absolute"};` +
-      "top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff14;font-size:20px;opacity:.6;z-index:10;cursor:pointer";
+      "top:calc(12px + var(--bar,0px));right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff14;font-size:20px;opacity:.6;z-index:10;cursor:pointer";
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       this.open();
