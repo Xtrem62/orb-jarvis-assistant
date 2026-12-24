@@ -1,6 +1,7 @@
 // Complément de orb-jarvis-card : minuteurs, liste de courses, musique, énergie, messages de la
 // famille, bonjour personnalisé, thèmes, ambiances, mode nuit et page de diagnostic 🩺.
-const MORE_VERSION = "1.4.0";
+const MORE_VERSION = "1.5.0";
+window.orbJarvisVersion = new URL(import.meta.url).searchParams.get("v"); // lue par orb-panel.js
 const DOMAIN = "orb_jarvis_assistant";
 
 const tx = (fr, en) =>

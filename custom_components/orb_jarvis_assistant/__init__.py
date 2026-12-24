@@ -195,7 +195,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             sidebar_title=entry.options[CONF_NAME],
             sidebar_icon="mdi:orbit",
             module_url=f"{STATIC_URL}/orb-panel.js?v={version}",
-            config={"card": card_config(dict(entry.options))},
+            config={"card": card_config(dict(entry.options)), "version": str(version)},
         )
         entry.async_on_unload(
             lambda: frontend.async_remove_panel(hass, PANEL_URL)

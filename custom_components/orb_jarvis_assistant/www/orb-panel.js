@@ -6,10 +6,30 @@ class OrbJarvisPanel extends HTMLElement {
   }
 
   set panel(panel) {
+    this._refresh(panel?.config?.version);
     const config = JSON.stringify(panel?.config?.card || {});
     if (config === this._config) return;
     this._config = config;
     this._show();
+  }
+
+  // Après une mise à jour, le navigateur peut garder l'ancienne page : on la recharge, une seule fois par version.
+  async _refresh(version) {
+    if (!version || version === this._checked) return;
+    this._checked = version;
+    await customElements.whenDefined("orb-jarvis-card");
+    await new Promise((r) => setTimeout(r, 1500)); // laisse finir le chargement des fichiers
+    if (window.orbJarvisVersion === version) return;
+    try {
+      if (sessionStorage.getItem("orbJarvisReload") === version) return;
+      sessionStorage.setItem("orbJarvisReload", version);
+    } catch (e) {
+      return; // sans mémoire, on risquerait de recharger sans fin
+    }
+    try {
+      await window.caches?.delete("navigation-cache"); // sinon un serveur lent redonne l'ancienne page
+    } catch (e) {}
+    location.reload();
   }
 
   async _show() {
