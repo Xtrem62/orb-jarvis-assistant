@@ -22,12 +22,13 @@ L'orbe est le visage et la voix ; c'est l'assistant vocal de Home Assistant qui 
 
 ### 2. Installer Orb Jarvis Assistant
 
-**Avec HACS (conseillé).** [![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xtrem62&repository=orb-jarvis-assistant&category=integration)
+**Avec le Marketplace (conseillé).** C'est le nouveau nom de HACS, déjà présent dans Home Assistant. [![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xtrem62&repository=orb-jarvis-assistant&category=integration)
 
-1. Cliquez sur le bouton, ou dans HACS : **⋮ → Dépôts personnalisés**, collez `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Intégration**.
-2. **Télécharger**, puis redémarrez Home Assistant.
+1. Cliquez sur le bouton, ou **Paramètres → Marketplace → Ajouter grâce à un lien**, collez `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Intégration**.
+   La première fois, Home Assistant demande de relier un compte GitHub (gratuit) : suivez l'écran, puis recommencez.
+2. Sur la page d'Orb Jarvis Assistant : **Installer**, puis redémarrez Home Assistant.
 
-**Sans HACS.** Copiez le dossier `custom_components/orb_jarvis_assistant` dans le dossier
+**Sans le Marketplace.** Copiez le dossier `custom_components/orb_jarvis_assistant` dans le dossier
 `config/custom_components` de Home Assistant, puis redémarrez.
 
 ### 3. L'ajouter
@@ -150,8 +151,8 @@ An orb that listens, answers out loud, controls your home and shows cards. Test 
 1. **Prepare the voice assistant.** Add an AI (OpenAI, Google, Ollama…) with your own account and turn on
    **Control Home Assistant: Assist**. In **Settings → Voice assistants**, create an assistant with this agent, a
    speech-to-text and a voice, and expose your devices, cameras and calendars.
-2. **Install.** [![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xtrem62&repository=orb-jarvis-assistant&category=integration) Or in HACS: **⋮ → Custom repositories**, `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Integration**. Download, then restart.
-   Without HACS, copy `custom_components/orb_jarvis_assistant` into `config/custom_components` and restart.
+2. **Install.** [![HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Xtrem62&repository=orb-jarvis-assistant&category=integration) Or **Settings → Marketplace → Add from a link** (the new name of HACS), `https://github.com/Xtrem62/orb-jarvis-assistant`, type **Integration**. The first time, you are asked to connect a free GitHub account. Install, then restart.
+   Without the Marketplace, copy `custom_components/orb_jarvis_assistant` into `config/custom_components` and restart.
 3. **Add it.** [![Ajouter](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=orb_jarvis_assistant) Reload the page: it is in the sidebar. Tap the orb and allow the microphone.
 
 The microphone needs `https` or the companion app. Optional: wake word (openWakeWord), wake by looking, face
